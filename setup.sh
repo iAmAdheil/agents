@@ -10,14 +10,15 @@
 #   2. Link each agent's config folder to ~/.agents (~/.claude, ~/.claude.json,
 #      ~/.codex, ~/.config/opencode, ~/.gemini). An existing folder is moved to
 #      <name>.backup-<time>, never deleted.
-#   3. Link the agents-mcp command into ~/.local/bin.
-#   4. Install the Claude Code plugins that settings.json turns on.
-#   5. Write the global MCP servers into each agent (agents-mcp sync).
+#   3. Clone the public skill-library repo into ~/.agents/skill-library (a separate repo).
+#   4. Link the agents-mcp command into ~/.local/bin.
+#   5. Install the Claude Code plugins that settings.json turns on.
+#   6. Write the global MCP servers into each agent (agents-mcp sync).
 #
 # Options:
 #   -y, --yes      install missing requirements without a question
-#   --no-plugins   skip step 4
-#   --no-mcp       skip step 5
+#   --no-plugins   skip step 5
+#   --no-mcp       skip step 6
 #   -h, --help     show this help
 
 set -euo pipefail
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
     -y|--yes) YES=1 ;;
     --no-plugins) DO_PLUGINS=0 ;;
     --no-mcp) DO_MCP=0 ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"; exit 0 ;;
     *) echo "setup.sh: unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -237,7 +238,30 @@ link_dir  "$HOME/.config/opencode" "../.agents/opencode/config" "$AGENTS/opencod
 link_dir  "$HOME/.gemini"          ".agents/gemini/config"      "$AGENTS/gemini/config"
 
 # ---------------------------------------------------------------------------
-# 3. Commands
+# 3. Skill library (separate repo)
+# ---------------------------------------------------------------------------
+step "Skill library (~/.agents/skill-library)"
+LIB="$AGENTS/skill-library"
+if [ -z "${SKILL_LIBRARY_URL:-}" ]; then
+  # Same owner and protocol as the agents repo: .../agents(.git) -> .../skill-library.git
+  origin="$(git -C "$AGENTS" remote get-url origin 2>/dev/null || true)"
+  case "$origin" in
+    */agents.git|*/agents) SKILL_LIBRARY_URL="${origin%/agents*}/skill-library.git" ;;
+    *) SKILL_LIBRARY_URL="https://github.com/iAmAdheil/skill-library.git" ;;
+  esac
+fi
+if [ -d "$LIB/.git" ]; then
+  info "ok: $LIB is a git repo ($(git -C "$LIB" remote get-url origin 2>/dev/null || echo 'no remote'))"
+elif [ -e "$LIB" ]; then
+  warn "$LIB exists, but it is not a git repo. Not changed. Move it away, then run this script again to clone $SKILL_LIBRARY_URL."
+elif git clone -q "$SKILL_LIBRARY_URL" "$LIB"; then
+  info "cloned $SKILL_LIBRARY_URL -> $LIB"
+else
+  warn "Could not clone $SKILL_LIBRARY_URL. Check the network and the URL (set SKILL_LIBRARY_URL to use another one), then run this script again."
+fi
+
+# ---------------------------------------------------------------------------
+# 4. Commands
 # ---------------------------------------------------------------------------
 step "Link commands into ~/.local/bin"
 mkdir -p "$HOME/.local/bin"
@@ -255,7 +279,7 @@ for cmd in agents-mcp; do
 done
 
 # ---------------------------------------------------------------------------
-# 4. Claude Code plugins
+# 5. Claude Code plugins
 # ---------------------------------------------------------------------------
 step "Claude Code plugins"
 if [ "$DO_PLUGINS" -ne 1 ]; then
@@ -291,7 +315,7 @@ EOF
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Global MCP servers
+# 6. Global MCP servers
 # ---------------------------------------------------------------------------
 step "Global MCP servers (agents-mcp sync)"
 if [ "$DO_MCP" -ne 1 ]; then
@@ -331,5 +355,5 @@ fi
 
 step "Done. Next steps"
 info "1. Log in to each agent that you use (claude, codex, opencode, agy)."
-info "2. If step 5 showed missing variables, add them to ~/.zshrc.local, then run: agents-mcp sync --scope global"
+info "2. If step 6 showed missing variables, add them to ~/.zshrc.local, then run: agents-mcp sync --scope global"
 info "3. Skills set up their own tools the first time you use them (Playwright, Firecrawl, Lazyweb, Excalidraw renderer, Agent Reach, Bruno)."

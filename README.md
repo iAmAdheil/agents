@@ -13,14 +13,15 @@ The repo must be at `~/.agents`, because the links use paths relative to the hom
 
 1. **Requirements.** It looks for git, python3, node (npx), jq, rsync, tmux, uv and CAO. If one is missing, it shows a warning, lists the install commands, and asks before it installs anything. `--yes` installs without the question. If nothing is missing, it continues.
 2. **Links.** It links each agent's config folder to this repo. If a real folder is already there, the script moves it to `<name>.backup-<time>` and copies the files that this repo does not have (logins, history) into the repo folder. It never deletes the old folder.
-3. **Commands.** It links `agents-mcp` into `~/.local/bin`.
-4. **Claude Code plugins.** It adds the marketplaces and installs the plugins that `claude/config/settings.json` turns on. `--no-plugins` skips this step.
-5. **MCP servers.** It runs `agents-mcp sync --scope global`, which writes the global MCP servers into each agent's config. `--no-mcp` skips this step.
+3. **Skill library.** It clones the separate, public [skill-library](https://github.com/iAmAdheil/skill-library) repo into `~/.agents/skill-library`. If that folder is already there, it does not change it.
+4. **Commands.** It links `agents-mcp` into `~/.local/bin`.
+5. **Claude Code plugins.** It adds the marketplaces and installs the plugins that `claude/config/settings.json` turns on. `--no-plugins` skips this step.
+6. **MCP servers.** It runs `agents-mcp sync --scope global`, which writes the global MCP servers into each agent's config. `--no-mcp` skips this step.
 
 After the script:
 
 - Log in to each agent that you use.
-- Put the secrets in `~/.zshrc.local` (not in git), then run `agents-mcp sync --scope global` again if step 5 showed missing variables.
+- Put the secrets in `~/.zshrc.local` (not in git), then run `agents-mcp sync --scope global` again if step 6 showed missing variables.
 
 | Variable | Used by |
 |---|---|
@@ -35,7 +36,7 @@ After the script:
 | `AGENTS.md` | Global instructions for all agents | `codex/config/AGENTS.md`, `opencode/config/AGENTS.md`, `gemini/config/AGENTS.md` |
 | `rules/` | Rules that agents read when a task needs them | `claude/config/rules` |
 | `skills/` | Skills that every agent loads in every project | `skills` in each agent config folder |
-| `skill-library/` | Skills for some projects only. `skill-add <name>` copies one into a project | |
+| `skill-library/` | Skills for some projects only. A separate public repo ([skill-library](https://github.com/iAmAdheil/skill-library)) that `setup.sh` clones. Git in this repo ignores it | |
 | `.mcp.json` | Global MCP servers, with `${VAR}` placeholders | |
 | `.mcp.project.json` | Catalog of project MCP servers, with `${VAR}` placeholders | |
 | `bin/agents-mcp` | Adds MCP servers and writes them into each agent | `~/.local/bin/agents-mcp` |
@@ -63,7 +64,7 @@ agents-mcp sync --scope project     # in a project folder
 
 ## Skills in projects
 
-`~/.zshrc` loads `skill-library/skill-tools.zsh`:
+`~/.zshrc` loads `skill-library/skill-tools.zsh` (from the skill-library repo):
 
 ```bash
 skill-ls                 # library skills, and the ones in this project

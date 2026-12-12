@@ -12,6 +12,9 @@ neo-tree filesystem*
 __pycache__/
 node_modules/
 
+# Separate public repo (github.com/iAmAdheil/skill-library). setup.sh clones it here.
+/skill-library/
+
 # Skills: folders that the agents write
 /skills/.system/
 /skills/synced/
