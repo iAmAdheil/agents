@@ -226,7 +226,8 @@ link_file() {  # <link path> <relative target> <absolute target>
       info "moved the old $link to $backup"
     fi
   fi
-  [ -e "$abs" ] || echo '{}' > "$abs"
+  # The file gets secrets from agents-mcp sync. Only the user can read it.
+  [ -e "$abs" ] || (umask 077; echo '{}' > "$abs")
   ln -s "$rel" "$link"
   info "linked $link -> $rel"
 }
@@ -324,12 +325,17 @@ else
   # The MCP servers need secrets such as GITHUB_MCP_PAT. They are in ~/.zshrc.local (not in git).
   rc=0
   if [ -f "$HOME/.zshrc.local" ] && have zsh; then
+    # A syntax error stops the file before it sets all variables. Do not show the
+    # error here, because the line can hold a secret.
+    if ! zsh -n "$HOME/.zshrc.local" >/dev/null 2>&1; then
+      warn "~/.zshrc.local has a syntax error, so some variables can be missing. To see the error, run: zsh -n ~/.zshrc.local"
+    fi
     zsh -c 'source "$HOME/.zshrc.local" >/dev/null 2>&1; exec "$HOME/.agents/bin/agents-mcp" sync --scope global' || rc=$?
   else
     "$AGENTS/bin/agents-mcp" sync --scope global || rc=$?
   fi
   if [ "$rc" -ne 0 ]; then
-    warn "agents-mcp sync did not complete. Add the missing variables to ~/.zshrc.local (see README.md), then run: agents-mcp sync --scope global"
+    warn "agents-mcp sync did not complete. Read the error above. If variables are missing, add them to ~/.zshrc.local (see README.md). Then run: agents-mcp sync --scope global"
   fi
 fi
 
