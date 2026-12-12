@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+"""agents-mcp: manage the MCP servers of all coding agents from ~/.agents.
+
+Source files (edit them by hand, or use "agents-mcp add"):
+  ~/.agents/.mcp.json            Global servers. Every agent gets them.
+  ~/.agents/.mcp.project.json    Catalog of project servers. An agent gets one
+                                 only after you add it to a project.
+  <project>/.mcp.json            The servers of one project. Claude Code reads
+                                 this file directly.
+
+rulesync (https://github.com/dyoshikawa/rulesync) writes the config file of
+each agent from the source files:
+  global:   ~/.claude.json, ~/.codex/config.toml,
+            ~/.config/opencode/opencode.jsonc, ~/.gemini/config/mcp_config.json
+  project:  .codex/config.toml, opencode.jsonc, .agents/mcp_config.json
+
+Secrets:
+  Write "${VAR}" in the source files. Put the value in ~/.zshrc.local.
+  The generated files get the real values, because:
+    - GUI apps (T3 Code, IDEs) do not load ~/.zshrc.local.
+    - Codex (env values) and Antigravity do not expand ${VAR}.
+  Project files then hold secrets, so this script adds them to
+  .git/info/exclude. If git already tracks one of them, the script keeps
+  the ${VAR} placeholders instead.
+
+Usage:
+  agents-mcp add                 Add a server. Asks for the scope and the details.
+  agents-mcp remove NAME         Remove a server and update the agents.
+  agents-mcp list                Show the servers in each source file.
+  agents-mcp sync                Write the global servers into each agent.
+  agents-mcp sync --scope project
+                                 Write <project>/.mcp.json into each agent.
+  Add --dry-run to "sync" to see the changes without a write.
+  Add --targets codexcli to "sync" to write only one agent.
+"""
+
+import argparse
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+# ---------------------------------------------------------------- settings
+
+HOME = Path.home()
+AGENTS_DIR = HOME / ".agents"
+
+# Global servers. Every agent gets them.
+GLOBAL_SOURCE = AGENTS_DIR / ".mcp.json"
+
+# Catalog of project servers.
+CATALOG = AGENTS_DIR / ".mcp.project.json"
+
+# The project file. Claude Code reads it directly.
+PROJECT_SOURCE = ".mcp.json"
+
+# Pin the version, so that a rulesync update cannot change the output without notice.
+RULESYNC = ["npx", "-y", "rulesync@46.0.0"]
+
+# rulesync target names. See: npx rulesync@46.0.0 generate --help
+# opencodev1 is for OpenCode 1.x. Use "opencode" after an update to OpenCode 2.x.
+GLOBAL_TARGETS = ["claudecode", "codexcli", "opencodev1", "antigravity-cli"]
+
+# Claude Code reads <project>/.mcp.json directly, so it is not a project target.
+PROJECT_TARGETS = ["codexcli", "opencodev1", "antigravity-cli"]
+
+# The files that rulesync writes in a project, for PROJECT_TARGETS.
+PROJECT_OUTPUTS = [".codex/config.toml", "opencode.jsonc", ".agents/mcp_config.json"]
+
+# Global files that rulesync cannot read when they are empty (0 bytes).
+GLOBAL_FILES_TO_INIT = [HOME / ".gemini/config/mcp_config.json"]
+
+# ${VAR} or ${VAR:-default}
+VAR_PATTERN = re.compile(r"\$\{(\w+)(?::-([^}]*))?\}")
+
+# Header and env names that usually hold a secret.
+SECRET_NAME = re.compile(r"(?i)auth|token|key|secret|password")
+
+
+# ---------------------------------------------------------------- files
+
+
+def load(path):
+    """Read a source file. Return {"mcpServers": {...}}."""
+    path = Path(path)
+    if not path.exists() or path.stat().st_size == 0:
+        return {"mcpServers": {}}
+    data = json.loads(path.read_text())
+    data.setdefault("mcpServers", {})
+    return data
+
+
+def save(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+# ---------------------------------------------------------------- variables
+
+
+def resolve(value):
+    """Replace each ${VAR} with its value. Stop if a variable is not set."""
+    missing = set()
+
+    def walk(item):
+        if isinstance(item, dict):
+            return {k: walk(v) for k, v in item.items()}
+        if isinstance(item, list):
+            return [walk(v) for v in item]
+        if isinstance(item, str):
+            return VAR_PATTERN.sub(lambda m: lookup(m, missing), item)
+        return item
+
+    result = walk(value)
+    if missing:
+        names = ", ".join(sorted(missing))
+        sys.exit(f"Error: these variables are not set: {names}.\n"
+                 f"Put them in ~/.zshrc.local, open a new shell, and try again. Nothing changed.")
+    return result
+
+
+def lookup(match, missing):
+    name, default = match.group(1), match.group(2)
+    if name in os.environ:
+        return os.environ[name]
+    if default is not None:
+        return default
+    missing.add(name)
+    return match.group(0)
+
+
+def warn_literal_secrets(name, server):
+    """Warn when a header or env value looks like a secret that is not a ${VAR}."""
+    fields = dict(server.get("headers", {}))
+    fields.update(server.get("env", {}))
+    for key, value in fields.items():
+        if SECRET_NAME.search(key) and "${" not in str(value):
+            print(f"Warning: {name}: '{key}' holds a literal value. "
+                  f"Use ${{VAR}} and put the value in ~/.zshrc.local.")
+
+
+# ---------------------------------------------------------------- git
+
+
+def project_root():
+    """The git root of the current folder, or the current folder."""
+    result = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                            capture_output=True, text=True)
+    if result.returncode == 0:
+        return Path(result.stdout.strip())
+    return Path.cwd()
+
+
+def is_git_repo(root):
+    return (root / ".git").exists()
+
+
+def tracked_files(root, paths):
+    """Return the paths that git tracks."""
+    if not is_git_repo(root):
+        return []
+    tracked = []
+    for rel in paths:
+        result = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", rel],
+                                capture_output=True, text=True)
+        if result.returncode == 0:
+            tracked.append(rel)
+    return tracked
+
+
+def git_exclude(root, paths):
+    """Add paths to .git/info/exclude. This file is local and git does not commit it."""
+    if not is_git_repo(root):
+        return
+    exclude = root / ".git/info/exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    lines = exclude.read_text().splitlines() if exclude.exists() else []
+    new = [f"/{p}" for p in paths if f"/{p}" not in lines]
+    if new:
+        with exclude.open("a") as f:
+            f.write("\n# agents-mcp: MCP files with secrets\n" + "\n".join(new) + "\n")
+        print(f"Added to .git/info/exclude: {', '.join(new)}")
+
+
+def keep_placeholders(root):
+    """True when git tracks a project MCP file. Then we must not write secrets."""
+    tracked = tracked_files(root, [PROJECT_SOURCE] + PROJECT_OUTPUTS)
+    if tracked:
+        print(f"Note: git tracks {', '.join(tracked)}. "
+              f"The project files keep ${{VAR}} placeholders, not secret values.")
+    return bool(tracked)
+
+
+# ---------------------------------------------------------------- rulesync
+
+
+def run_rulesync(servers, targets, cwd, global_scope, dry_run):
+    # The temporary folder can hold secrets. Only the user can read it,
+    # and Python deletes it at the end of the block.
+    with tempfile.TemporaryDirectory(prefix="agents-mcp-") as tmp:
+        os.chmod(tmp, 0o700)
+        save(Path(tmp) / "mcp.json", {"mcpServers": servers})
+        cmd = RULESYNC + ["generate",
+                          "--targets", ",".join(targets),
+                          "--features", "mcp",
+                          "--input-roots", tmp]
+        if global_scope:
+            cmd.append("--global")
+        if dry_run:
+            cmd.append("--dry-run")
+        result = subprocess.run(cmd, cwd=cwd)
+    if result.returncode != 0:
+        sys.exit("Error: rulesync failed. See the output above.")
+
+
+def sync_global(dry_run=False, targets=None):
+    targets = targets or GLOBAL_TARGETS
+    servers = resolve(load(GLOBAL_SOURCE)["mcpServers"])
+    # An empty file becomes "{}". This adds no data, so a dry run also does it.
+    for path in GLOBAL_FILES_TO_INIT:
+        if path.exists() and path.stat().st_size == 0:
+            path.write_text("{}\n")
+    print(f"Global: {', '.join(servers) or '(no servers)'}")
+    run_rulesync(servers, targets, HOME, global_scope=True, dry_run=dry_run)
+
+
+def sync_project(dry_run=False, keep=None, targets=None):
+    targets = targets or PROJECT_TARGETS
+    root = project_root()
+    source = root / PROJECT_SOURCE
+    if not source.exists():
+        sys.exit(f"Error: {source} does not exist. Use 'agents-mcp add' and select project.")
+    servers = load(source)["mcpServers"]
+    if keep is None:
+        keep = keep_placeholders(root)
+    if not keep:
+        servers = resolve(servers)
+        if not dry_run:
+            git_exclude(root, [PROJECT_SOURCE] + PROJECT_OUTPUTS)
+    print(f"Project {root}: {', '.join(servers) or '(no servers)'}")
+    run_rulesync(servers, targets, root, global_scope=False, dry_run=dry_run)
+
+
+# ---------------------------------------------------------------- prompts
+
+
+def ask(prompt, default=None):
+    suffix = f" [{default}]" if default else ""
+    answer = input(f"{prompt}{suffix}: ").strip()
+    return answer or default
+
+
+def ask_choice(prompt, choices):
+    """choices: list of words. The user can type the first letter."""
+    while True:
+        answer = (ask(f"{prompt} ({'/'.join(choices)})") or "").lower()
+        for choice in choices:
+            if answer in (choice, choice[0]):
+                return choice
+        print(f"Type one of: {', '.join(choices)}")
+
+
+def ask_list(prompt):
+    """Ask for lines until the user types an empty line."""
+    print(f"{prompt} (one on each line, an empty line to stop):")
+    items = []
+    while True:
+        line = input("  ").strip()
+        if not line:
+            return items
+        items.append(line)
+
+
+def confirm(prompt):
+    return (ask(f"{prompt} (y/N)") or "n").lower().startswith("y")
+
+
+# ---------------------------------------------------------------- server definition
+
+
+def server_from_flags(args):
+    if args.url:
+        server = {"type": "http", "url": args.url}
+        if args.header:
+            server["headers"] = parse_pairs(args.header, ":")
+        return server
+    if args.command:
+        parts = shlex.split(args.command)
+        server = {"type": "stdio", "command": parts[0], "args": parts[1:]}
+        if args.env:
+            server["env"] = parse_pairs(args.env, "=")
+        return server
+    return None
+
+
+def server_from_prompts():
+    print("Tip: for a secret, type ${VAR} and put the value in ~/.zshrc.local.")
+    kind = ask_choice("Transport", ["http", "stdio"])
+    if kind == "http":
+        server = {"type": "http", "url": ask("URL")}
+        headers = ask_list("Headers as 'Key: Value'")
+        if headers:
+            server["headers"] = parse_pairs(headers, ":")
+        return server
+    parts = shlex.split(ask("Command and arguments, for example: npx -y some-mcp-server"))
+    server = {"type": "stdio", "command": parts[0], "args": parts[1:]}
+    env = ask_list("Environment variables as 'KEY=VALUE'")
+    if env:
+        server["env"] = parse_pairs(env, "=")
+    return server
+
+
+def parse_pairs(items, separator):
+    pairs = {}
+    for item in items:
+        if separator not in item:
+            sys.exit(f"Error: '{item}' has no '{separator}'.")
+        key, value = item.split(separator, 1)
+        pairs[key.strip()] = value.strip()
+    return pairs
+
+
+# ---------------------------------------------------------------- commands
+
+
+def cmd_add(args):
+    scope = args.scope or ask_choice("Scope", ["global", "project"])
+    catalog = load(CATALOG)
+    print(f"Catalog: {', '.join(catalog['mcpServers']) or '(empty)'}")
+    name = args.name or ask("Server name (a catalog name, or a new name)")
+    if not name:
+        sys.exit("Error: a server name is necessary.")
+
+    server = server_from_flags(args)
+    if server is None and name in catalog["mcpServers"]:
+        server = catalog["mcpServers"][name]
+        print(f"Using '{name}' from the catalog.")
+    if server is None:
+        server = server_from_prompts()
+    warn_literal_secrets(name, server)
+
+    if scope == "global":
+        # Check the variables of all global servers before any write.
+        servers = dict(load(GLOBAL_SOURCE)["mcpServers"])
+        servers[name] = server
+        resolve(servers)
+        add_to(GLOBAL_SOURCE, name, server, args.yes)
+        sync_global()
+        return
+
+    # Project scope: check the variables before any write.
+    root = project_root()
+    keep = keep_placeholders(root)
+    project_server = server if keep else resolve(server)
+    # Keep the definition in the catalog, then add it to the project.
+    if name not in catalog["mcpServers"] or server_from_flags(args):
+        add_to(CATALOG, name, server, args.yes)
+    add_to(root / PROJECT_SOURCE, name, project_server, args.yes)
+    sync_project(keep=keep)
+
+
+def add_to(path, name, server, yes):
+    data = load(path)
+    if name in data["mcpServers"] and data["mcpServers"][name] != server:
+        if not (yes or confirm(f"'{name}' is already in {path}. Replace it?")):
+            sys.exit("Stopped. Nothing changed.")
+    data["mcpServers"][name] = server
+    save(path, data)
+    print(f"Wrote '{name}' to {path}")
+
+
+def cmd_remove(args):
+    scope = args.scope or ask_choice("Scope", ["global", "project"])
+    path = GLOBAL_SOURCE if scope == "global" else project_root() / PROJECT_SOURCE
+    data = load(path)
+    if args.name not in data["mcpServers"]:
+        sys.exit(f"Error: '{args.name}' is not in {path}.")
+    del data["mcpServers"][args.name]
+    save(path, data)
+    print(f"Removed '{args.name}' from {path}")
+    if args.catalog:
+        catalog = load(CATALOG)
+        if catalog["mcpServers"].pop(args.name, None) is not None:
+            save(CATALOG, catalog)
+            print(f"Removed '{args.name}' from {CATALOG}")
+    if scope == "global":
+        sync_global()
+    else:
+        sync_project()
+
+
+def cmd_list(args):
+    sources = [("Global", GLOBAL_SOURCE), ("Catalog", CATALOG)]
+    project_file = project_root() / PROJECT_SOURCE
+    if project_file.exists():
+        sources.append(("Project", project_file))
+    for title, path in sources:
+        print(f"{title} ({path}):")
+        servers = load(path)["mcpServers"]
+        if not servers:
+            print("  (no servers)")
+        for name, server in servers.items():
+            where = server.get("url") or " ".join([server.get("command", "")] + server.get("args", []))
+            print(f"  {name:<20} {server.get('type', 'stdio'):<6} {where}")
+
+
+def cmd_sync(args):
+    targets = args.targets.split(",") if args.targets else None
+    if args.scope == "project":
+        sync_project(args.dry_run, targets=targets)
+    else:
+        sync_global(args.dry_run, targets=targets)
+
+
+# ---------------------------------------------------------------- main
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="agents-mcp",
+        description="Manage the MCP servers of all coding agents from ~/.agents.",
+        epilog="Run without options to answer questions. See the top of this file for details.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    add = sub.add_parser("add", help="add a server (asks for the scope)")
+    add.add_argument("--scope", choices=["global", "project"])
+    add.add_argument("--name")
+    add.add_argument("--url", help="HTTP server URL")
+    add.add_argument("--header", action="append", help="'Key: Value'. You can use it more than once.")
+    add.add_argument("--command", help="stdio command with its arguments, in one string")
+    add.add_argument("--env", action="append", help="'KEY=VALUE'. You can use it more than once.")
+    add.add_argument("--yes", action="store_true", help="replace a server with the same name, and do not ask")
+    add.set_defaults(func=cmd_add)
+
+    remove = sub.add_parser("remove", help="remove a server")
+    remove.add_argument("name")
+    remove.add_argument("--scope", choices=["global", "project"])
+    remove.add_argument("--catalog", action="store_true", help="also remove it from the catalog")
+    remove.set_defaults(func=cmd_remove)
+
+    lst = sub.add_parser("list", help="show the servers in each source file")
+    lst.set_defaults(func=cmd_list)
+
+    sync = sub.add_parser("sync", help="write the source file into each agent")
+    sync.add_argument("--scope", choices=["global", "project"], default="global")
+    sync.add_argument("--dry-run", action="store_true", help="show the changes, but do not write")
+    sync.add_argument("--targets", help="only these rulesync targets, for example: codexcli,claudecode")
+    sync.set_defaults(func=cmd_sync)
+
+    args = parser.parse_args()
+    # Print each line immediately, so that our lines and rulesync's lines stay in order.
+    sys.stdout.reconfigure(line_buffering=True)
+    try:
+        args.func(args)
+    except (KeyboardInterrupt, EOFError):
+        sys.exit("\nStopped.")
+
+
+if __name__ == "__main__":
+    main()

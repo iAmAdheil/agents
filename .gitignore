@@ -1,0 +1,64 @@
+# ~/.agents is the config of all my agents. Secrets and runtime state stay out of git.
+# The agent folders use an allow list: git ignores everything in them except the
+# entries marked with "!". A new file that an agent writes stays out of git until
+# you add it here.
+
+# OS and editor files
+.DS_Store
+neo-tree filesystem*
+
+# Build output and environments that each machine makes again
+.venv/
+__pycache__/
+node_modules/
+
+# Skills: folders that the agents write
+/skills/.system/
+/skills/synced/
+/skills/.trash/
+
+# Claude Code (~/.claude -> claude/config, ~/.claude.json -> claude/.claude.json)
+# .claude.json holds the MCP servers with real tokens, so it stays out.
+/claude/*
+!/claude/config/
+/claude/config/*
+!/claude/config/CLAUDE.md
+!/claude/config/settings.json
+!/claude/config/statusline.sh
+!/claude/config/rules
+!/claude/config/skills
+!/claude/config/teaching/
+
+# Codex (~/.codex -> codex/config)
+# config.toml holds the MCP servers with real tokens. auth.json holds the login.
+/codex/*
+!/codex/config/
+/codex/config/*
+!/codex/config/AGENTS.md
+!/codex/config/hooks.json
+!/codex/config/skills
+!/codex/config/rules/
+# Codex writes "always allow" approvals here. They can contain tokens in commands.
+/codex/config/rules/default.rules
+
+# OpenCode (~/.config/opencode -> opencode/config)
+# opencode.jsonc holds the MCP servers with real tokens.
+/opencode/*
+!/opencode/config/
+/opencode/config/*
+!/opencode/config/AGENTS.md
+!/opencode/config/skills
+
+# Antigravity (~/.gemini -> gemini/config)
+# config/mcp_config.json holds the MCP servers with real tokens.
+/gemini/*
+!/gemini/config/
+/gemini/config/*
+!/gemini/config/AGENTS.md
+!/gemini/config/skills
+!/gemini/config/config/
+/gemini/config/config/*
+!/gemini/config/config/config.json
+!/gemini/config/antigravity-cli/
+/gemini/config/antigravity-cli/*
+!/gemini/config/antigravity-cli/settings.json

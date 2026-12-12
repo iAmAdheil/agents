@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>databases — Learning Book</title>
+  <script>
+    (function() {
+      const saved = localStorage.getItem('teach-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = saved || (prefersDark ? 'dark' : 'light');
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="landing-header">
+    <div class="landing-nav">
+      <a class="back-link" href="../global-index.html">⊞ All topics</a>
+    </div>
+    <h1>databases</h1>
+    <p class="subtitle">28 entries · last updated 2026-09-07</p>
+    <div class="controls">
+      <input class="search" type="search" placeholder="Search entries…" aria-label="Search entries" />
+      <div class="tag-filter" role="group" aria-label="Filter by tag">
+        <button class="tag-chip" data-tag="indexes">indexes</button>
+        <button class="tag-chip" data-tag="fundamentals">fundamentals</button>
+        <button class="tag-chip" data-tag="schema-design">schema-design</button>
+        <button class="tag-chip" data-tag="normalization">normalization</button>
+        <button class="tag-chip" data-tag="denormalization">denormalization</button>
+        <button class="tag-chip" data-tag="data-models">data-models</button>
+        <button class="tag-chip" data-tag="performance">performance</button>
+        <button class="tag-chip" data-tag="query-performance">query-performance</button>
+        <button class="tag-chip" data-tag="b-tree">b-tree</button>
+        <button class="tag-chip" data-tag="composite-index">composite-index</button>
+        <button class="tag-chip" data-tag="covering-index">covering-index</button>
+        <button class="tag-chip" data-tag="clustered-index">clustered-index</button>
+        <button class="tag-chip" data-tag="partial-index">partial-index</button>
+        <button class="tag-chip" data-tag="expression-index">expression-index</button>
+        <button class="tag-chip" data-tag="nosql">nosql</button>
+        <button class="tag-chip" data-tag="system-design">system-design</button>
+        <button class="tag-chip" data-tag="transactions">transactions</button>
+        <button class="tag-chip" data-tag="acid">acid</button>
+        <button class="tag-chip" data-tag="mvcc">mvcc</button>
+        <button class="tag-chip" data-tag="isolation-levels">isolation-levels</button>
+        <button class="tag-chip" data-tag="two-phase-locking">two-phase-locking</button>
+        <button class="tag-chip" data-tag="deadlock">deadlock</button>
+        <button class="tag-chip" data-tag="storage">storage</button>
+        <button class="tag-chip" data-tag="wal">wal</button>
+        <button class="tag-chip" data-tag="vacuum">vacuum</button>
+        <button class="tag-chip" data-tag="buffer-pool">buffer-pool</button>
+        <button class="tag-chip" data-tag="interview-priority">interview-priority</button>
+                <button class="tag-chip" data-tag="advisory-lock">advisory-lock</button>
+        <button class="tag-chip" data-tag="distributed-lock">distributed-lock</button>
+        <button class="tag-chip" data-tag="explain-analyze">explain-analyze</button>
+        <button class="tag-chip" data-tag="query-plan">query-plan</button>
+        <button class="tag-chip" data-tag="join-algorithms">join-algorithms</button>
+        <button class="tag-chip" data-tag="hash-join">hash-join</button>
+        <button class="tag-chip" data-tag="nested-loop">nested-loop</button>
+        <button class="tag-chip" data-tag="optimistic-locking">optimistic-locking</button>
+        <button class="tag-chip" data-tag="pessimistic-locking">pessimistic-locking</button>
+        <button class="tag-chip" data-tag="query-planner">query-planner</button>
+        <button class="tag-chip" data-tag="select-for-update">select-for-update</button>
+        <button class="tag-chip" data-tag="skip-locked">skip-locked</button>
+        <button class="tag-chip" data-tag="sql">sql</button>
+        <button class="tag-chip" data-tag="window-function">window-function</button>
+        <button class="tag-chip" data-tag="n-plus-1">n-plus-1</button>
+        <button class="tag-chip" data-tag="orm">orm</button>
+        <button class="tag-chip" data-tag="cap-theorem">cap-theorem</button>
+        <button class="tag-chip" data-tag="distributed-systems">distributed-systems</button>
+        <button class="tag-chip clear" data-tag="">clear</button>
+      </div>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <main class="entries-grid" id="entries-grid">
+    <a class="entry-card" href="entries/n-plus-1-query-problem/index.html"
+       data-tags="n-plus-1 orm lazy-loading eager-loading select-related prefetch-related dataloader batching join-vs-in graphql interview-priority"
+       data-title="n+1 query problem — detection, batching &amp; the row-duplication trade-off"
+       data-desc="lazy-loading in a loop firing 1+n queries; detecting it via query logs/apm/bullet; select_related (join) for to-one vs prefetch_related/dataloader (batched in) for to-many; and the real reason to prefer in over join on to-many relations — row duplication, not join cost.">
+      <h2 class="entry-title">N+1 Query Problem — Detection, Batching &amp; the Row-Duplication Trade-off</h2>
+      <p class="entry-desc">Lazy-loading in a loop firing 1+N queries; detecting it via query logs/APM/bullet; select_related (JOIN) for to-one vs prefetch_related/DataLoader (batched IN) for to-many; and the real reason to prefer IN over JOIN on to-many relations — row duplication, not JOIN cost.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">n-plus-1</span>
+        <span class="badge tag">orm</span>
+        <span class="badge tag">lazy-loading</span>
+        <span class="badge tag">dataloader</span>
+        <span class="badge tag">graphql</span>
+        <span class="badge related">↔ 2</span>
+        <span class="meta-dates">2026-09-07</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/cap-theorem/index.html"
+       data-tags="cap-theorem distributed-systems consistency availability partition-tolerance network-partition cp-vs-ap eric-brewer gilbert-lynch replication interview-priority"
+       data-title="cap theorem — the cp vs ap choice during a network partition"
+       data-desc="why cap only applies once data is replicated; the real forced choice is cp vs ap during a partition, not &quot;pick 2 of 3 always&quot;; the a-writes/b-reads worked example; cp (etcd, zookeeper) vs ap (cassandra, dynamodb) systems; and brewer&#x27;s own 2012 walk-back of the &quot;2 of 3&quot; slogan.">
+      <h2 class="entry-title">CAP Theorem — The CP vs AP Choice During a Network Partition</h2>
+      <p class="entry-desc">Why CAP only applies once data is replicated; the real forced choice is CP vs AP during a partition, not "pick 2 of 3 always"; the A-writes/B-reads worked example; CP (etcd, ZooKeeper) vs AP (Cassandra, DynamoDB) systems; and Brewer's own 2012 walk-back of the "2 of 3" slogan.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">cap-theorem</span>
+        <span class="badge tag">distributed-systems</span>
+        <span class="badge tag">cp-vs-ap</span>
+        <span class="badge tag">network-partition</span>
+        <span class="badge related">↔ 1</span>
+        <span class="meta-dates">2026-09-07</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/explain-analyze/index.html"
+       data-tags="explain explain-analyze query-plan plan-tree startup-cost total-cost estimated-rows actual-rows width loops per-loop-averages rows-removed-by-filter buffers shared-hit shared-read planning-time execution-time seq-scan index-scan index-only-scan bitmap-heap-scan recheck-cond heap-fetches nested-loop hash-join merge-join batches external-merge sort-method work-mem timing-off generic-plan format-json verbose settings wal side-effects rollback interview-priority"
+       data-title="explain &amp; explain analyze — reading query plans in practice"
+       data-desc="reading intent against reality: the node anatomy, costs being cumulative upward and actual time/rows being per-loop averages that must be multiplied by loops, the diagnostic order (find the lowest node where estimated and actual rows diverge), the scan-node vocabulary including bitmap heap scan and heap fetches, the buffers/settings/generic_plan options, and a worked plan traced from a 4000x top-level gap down to the composite index that actually fixes it.">
+      <h2 class="entry-title">EXPLAIN &amp; EXPLAIN ANALYZE — Reading Query Plans in Practice</h2>
+      <p class="entry-desc">Reading intent against reality: the node anatomy, costs being cumulative upward and actual time/rows being per-loop averages that must be multiplied by loops, the diagnostic order (find the LOWEST node where estimated and actual rows diverge), the scan-node vocabulary including Bitmap Heap Scan and Heap Fetches, the BUFFERS/SETTINGS/GENERIC_PLAN options, and a worked plan traced from a 4000x top-level gap down to the composite index that actually fixes it.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">explain</span>
+        <span class="badge tag">explain-analyze</span>
+        <span class="badge tag">query-plan</span>
+        <span class="badge tag">plan-tree</span>
+        <span class="badge tag">startup-cost</span>
+        <span class="badge related">↔ 9</span>
+        <span class="meta-dates">2026-09-01</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/query-planning/index.html"
+       data-tags="query-planner cost-based-optimizer query-path parser query-tree rewrite-system view-expansion path-vs-plan plan-tree executor cost-model startup-cost total-cost cardinality selectivity pg-class reltuples relpages pg-statistic pg-stats analyze default-statistics-target geqo geqo-threshold join-ordering system-r selinger dynamic-programming predicate-pushdown subquery-flattening constant-folding cte-inlining volatile-function column-independence-assumption prepared-statement generic-plan custom-plan plan-cache-mode enable-seqscan interview-priority"
+       data-title="query planning &amp; optimization — how the database picks a plan"
+       data-desc="the planner as a search engine with a cost function, not a translator: the parser/rewriter/planner/executor path (and why a view is a pre-planning substitution), paths vs plans, the startup..total cost pair that explains limit flips, cost as arithmetic on top of cardinality, the system r bottom-up search and the geqo threshold, the transformations it applies for you, the six things it cannot do, and the estimate-vs-cost-model split that decides every fix.">
+      <h2 class="entry-title">Query Planning &amp; Optimization — How the Database Picks a Plan</h2>
+      <p class="entry-desc">The planner as a search engine with a cost function, not a translator: the parser/rewriter/planner/executor path (and why a view is a pre-planning substitution), paths vs plans, the startup..total cost pair that explains LIMIT flips, cost as arithmetic on top of cardinality, the System R bottom-up search and the geqo threshold, the transformations it applies for you, the six things it cannot do, and the estimate-vs-cost-model split that decides every fix.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">query-planner</span>
+        <span class="badge tag">cost-based-optimizer</span>
+        <span class="badge tag">query-path</span>
+        <span class="badge tag">parser</span>
+        <span class="badge tag">query-tree</span>
+        <span class="badge related">↔ 9</span>
+        <span class="meta-dates">2026-09-01</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/sql-fundamentals/index.html"
+       data-tags="sql select join inner-join left-join outer-join cross-join cartesian-product on-vs-where using natural-join lateral join-fan-out aggregation group-by having count-star filter-clause conditional-aggregation null-semantics three-valued-logic subquery scalar-subquery correlated-subquery exists not-exists not-in-trap any-all anti-join semi-join cte with-query materialized not-materialized optimization-fence recursive-cte working-table data-modifying-cte returning logical-evaluation-order alias-scope grouping-sets rollup cube interview-priority"
+       data-title="sql fundamentals — joins, aggregations, subqueries &amp; ctes"
+       data-desc="logical evaluation order as the master key; the cross-product join model with the on-vs-where silent-inner-join and fan-out double-counting traps, lateral top-n; group by grain change, where-vs-having, aggregate null skipping and filter; the not in null trap vs not exists; and ctes with the postgres 12 inlining rule, the recursive working-table algorithm, and one-snapshot data-modifying ctes.">
+      <h2 class="entry-title">SQL Fundamentals — Joins, Aggregations, Subqueries &amp; CTEs</h2>
+      <p class="entry-desc">Logical evaluation order as the master key; the cross-product join model with the ON-vs-WHERE silent-inner-join and fan-out double-counting traps, LATERAL top-N; GROUP BY grain change, WHERE-vs-HAVING, aggregate NULL skipping and FILTER; the NOT IN NULL trap vs NOT EXISTS; and CTEs with the Postgres 12 inlining rule, the recursive working-table algorithm, and one-snapshot data-modifying CTEs.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">sql</span>
+        <span class="badge tag">select</span>
+        <span class="badge tag">join</span>
+        <span class="badge tag">inner-join</span>
+        <span class="badge tag">left-join</span>
+        <span class="badge related">↔ 13</span>
+        <span class="meta-dates">2026-09-07</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/join-algorithms/index.html"
+       data-tags="join-algorithms nested-loop-join hash-join merge-join query-planner cost-based-optimizer inner-relation outer-relation build-phase probe-phase batching spill-to-disk work-mem hash-mem-multiplier sort-merge index-scan memoize materialize equijoin range-join full-outer-join cardinality-estimation row-estimate plan-regression seq-page-cost random-page-cost geqo geqo-threshold join-ordering selinger n-plus-1 enable-nestloop enable-hashjoin enable-mergejoin interview-priority"
+       data-title="join algorithms — nested loop, hash join &amp; merge join"
+       data-desc="three answers to one lookup question: nested loop (o(n*m), but o(n*log m) and unbeatable with a small indexed inner side — and structurally the n+1 in the right place), hash join (o(n+m), equality only, with the work_mem x hash_mem_multiplier cliff and batches&gt;1 spill signal), and merge join (free when an index supplies the order, and the only other option for range joins); plus the row-estimate cliff that makes a wrong nested loop degrade without bound, the enable_* switches as diagnostics, and geqo join ordering.">
+      <h2 class="entry-title">Join Algorithms — Nested Loop, Hash Join &amp; Merge Join</h2>
+      <p class="entry-desc">Three answers to one lookup question: nested loop (O(N*M), but O(N*log M) and unbeatable with a small indexed inner side — and structurally the N+1 in the right place), hash join (O(N+M), equality only, with the work_mem x hash_mem_multiplier cliff and Batches&gt;1 spill signal), and merge join (free when an index supplies the order, and the only other option for range joins); plus the row-estimate cliff that makes a wrong nested loop degrade without bound, the enable_* switches as diagnostics, and geqo join ordering.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">join-algorithms</span>
+        <span class="badge tag">nested-loop-join</span>
+        <span class="badge tag">hash-join</span>
+        <span class="badge tag">merge-join</span>
+        <span class="badge tag">query-planner</span>
+        <span class="badge related">↔ 12</span>
+        <span class="meta-dates">2026-09-07</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/window-functions/index.html"
+       data-tags="sql window-function over-clause partition-by order-by frame-clause rows-vs-range groups-mode default-frame peer-group unbounded-preceding current-row unbounded-following exclude-current-row row-number rank dense-rank percent-rank cume-dist ntile lag lead first-value last-value nth-value running-total moving-average top-n-per-group gaps-and-islands sessionization deduplication named-window distinct-on percentile-cont percentile-disc logical-evaluation-order qualify interview-priority"
+       data-title="window functions — rank, row_number, lag/lead, partitions &amp; frames"
+       data-desc="aggregate without collapsing the row: why window functions can&#x27;t appear in where (they run after it) and the cte-wrapper that follows; row_number/rank/dense_rank tie behaviour and top-n-per-group; lag/lead with the flag-then-running-sum sessionization and gaps-and-islands idioms; and frames — the range default, peer groups, the stalled running total, the last_value trap, and rows-vs-range as &#x27;last 7 rows&#x27; vs &#x27;last 7 days&#x27;.">
+      <h2 class="entry-title">Window Functions — RANK, ROW_NUMBER, LAG/LEAD, Partitions &amp; Frames</h2>
+      <p class="entry-desc">Aggregate without collapsing the row: why window functions can&#x27;t appear in WHERE (they run after it) and the CTE-wrapper that follows; ROW_NUMBER/RANK/DENSE_RANK tie behaviour and top-N-per-group; LAG/LEAD with the flag-then-running-SUM sessionization and gaps-and-islands idioms; and frames — the RANGE default, peer groups, the stalled running total, the LAST_VALUE trap, and ROWS-vs-RANGE as &#x27;last 7 rows&#x27; vs &#x27;last 7 days&#x27;.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">sql</span>
+        <span class="badge tag">window-function</span>
+        <span class="badge tag">over-clause</span>
+        <span class="badge tag">partition-by</span>
+        <span class="badge tag">order-by</span>
+        <span class="badge related">↔ 8</span>
+        <span class="meta-dates">2026-08-31</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/optimistic-vs-pessimistic-locking/index.html"
+       data-tags="transactions optimistic-locking pessimistic-locking occ optimistic-concurrency-control lost-update read-modify-write conflict-window version-column compare-and-swap validation evalplanqual read-committed repeatable-read 40001 serialization-failure retry exponential-backoff starvation livelock write-skew phantom aba-problem atomic-update kung-robinson jpa-version sqlalchemy-version-id-col connection-pool-exhaustion idempotency interview-priority"
+       data-title="optimistic vs pessimistic locking — choosing by conflict rate and window length"
+       data-desc="two answers to the application-level lost update: lock-first vs validate-at-write; kung &amp; robinson&#x27;s read/validate/write phases, why the version column is a compare-and-swap built on evalplanqual, the read committed (0 rows) vs repeatable read (40001) split, the atomic-in-place third option, and the per-row blind spot (write skew, phantoms).">
+      <h2 class="entry-title">Optimistic vs Pessimistic Locking — Choosing by Conflict Rate and Window Length</h2>
+      <p class="entry-desc">Two answers to the application-level lost update: lock-first vs validate-at-write; Kung &amp; Robinson&#x27;s read/validate/write phases, why the version column is a compare-and-swap built on EvalPlanQual, the READ COMMITTED (0 rows) vs REPEATABLE READ (40001) split, the atomic-in-place third option, and the per-row blind spot (write skew, phantoms).</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-working">Advanced</span>
+        <span class="badge tag">transactions</span>
+        <span class="badge tag">optimistic-locking</span>
+        <span class="badge tag">pessimistic-locking</span>
+        <span class="badge tag">occ</span>
+        <span class="badge tag">optimistic-concurrency-control</span>
+        <span class="badge related">↔ 6</span>
+        <span class="meta-dates">2026-08-23</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/select-for-update-skip-locked/index.html"
+       data-tags="transactions select-for-update skip-locked nowait row-level-lock for-share for-key-share for-no-key-update job-queue work-queue lost-update read-modify-write evalplanqual read-committed repeatable-read 40001 pessimistic-locking interview-priority"
+       data-title="select for update &amp; skip locked — row locks and the postgres job queue"
+       data-desc="read-and-reserve via row-level exclusive locks: the lost-update race mvcc leaves open, the four lock strengths + conflict matrix, wait/nowait/skip locked policies, the cte job-queue claim, and read committed&#x27;s evalplanqual re-check.">
+      <h2 class="entry-title">SELECT FOR UPDATE &amp; SKIP LOCKED — Row Locks and the Postgres Job Queue</h2>
+      <p class="entry-desc">Read-and-reserve via row-level exclusive locks: the lost-update race MVCC leaves open, the four lock strengths + conflict matrix, wait/NOWAIT/SKIP LOCKED policies, the CTE job-queue claim, and READ COMMITTED&#x27;s EvalPlanQual re-check.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">transactions</span>
+        <span class="badge tag">select-for-update</span>
+        <span class="badge tag">skip-locked</span>
+        <span class="badge tag">nowait</span>
+        <span class="badge tag">row-level-lock</span>
+        <span class="badge related">↔ 7</span>
+        <span class="meta-dates">2026-08-24</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/advisory-locks/index.html"
+       data-tags="transactions advisory-lock pg-advisory-lock pg-try-advisory-lock pg-advisory-xact-lock session-level-lock transaction-level-lock mutual-exclusion distributed-lock leader-election cron-singleton pg-locks max-locks-per-transaction pgbouncer connection-pooling dangling-lock interview-priority"
+       data-title="advisory locks — application-level coordination through the database"
+       data-desc="locks on application-invented integers that guard code, not data: the sign-up-sheet model, the singleton-cron case row locks can&#x27;t solve, session-vs-transaction scope, the try/shared function matrix, key-space collisions, and the limit dangling-lock trap.">
+      <h2 class="entry-title">Advisory Locks — Application-Level Coordination Through the Database</h2>
+      <p class="entry-desc">Locks on application-invented integers that guard code, not data: the sign-up-sheet model, the singleton-cron case row locks can&#x27;t solve, session-vs-transaction scope, the try/shared function matrix, key-space collisions, and the LIMIT dangling-lock trap.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">transactions</span>
+        <span class="badge tag">advisory-lock</span>
+        <span class="badge tag">pg-advisory-lock</span>
+        <span class="badge tag">pg-try-advisory-lock</span>
+        <span class="badge tag">pg-advisory-xact-lock</span>
+        <span class="badge related">↔ 5</span>
+        <span class="meta-dates">2026-08-23</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/buffer-pool/index.html"
+       data-tags="buffer-pool shared-buffers page-cache buffer-manager buffer-tag buffer-descriptor clock-sweep usage-count pin refcount eviction dirty-page bgwriter checkpointer ring-buffer buffer-access-strategy double-buffering effective-cache-size work-mem pg-buffercache interview-priority"
+       data-title="buffer pool / page cache — how a db manages memory"
+       data-desc="8kb pages cached in shared_buffers; buffer table/descriptors, clock-sweep eviction (approx lru), wal-flush-before-dirty-write, ring buffers, and double buffering vs the os cache.">
+      <h2 class="entry-title">Buffer Pool / Page Cache — How a DB Manages Memory</h2>
+      <p class="entry-desc">8KB pages cached in shared_buffers; buffer table/descriptors, clock-sweep eviction (approx LRU), WAL-flush-before-dirty-write, ring buffers, and double buffering vs the OS cache.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">buffer-pool</span>
+        <span class="badge tag">shared-buffers</span>
+        <span class="badge tag">clock-sweep</span>
+        <span class="badge tag">bgwriter</span>
+        <span class="badge tag">ring-buffer</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 5</span>
+        <span class="meta-dates">2026-06-30</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/write-ahead-log/index.html"
+       data-tags="wal write-ahead-log durability crash-recovery redo lsn pd_lsn checkpoint redo-point full-page-write backup-block torn-page synchronous-commit wal-level pitr replication replication-slot group-commit idempotent-recovery interview-priority"
+       data-title="write-ahead log (wal) — crash recovery &amp; the durability guarantee"
+       data-desc="log-first rule, lsn/pd_lsn recovery replay (idempotent), checkpoints &amp; redo point, full-page writes vs torn pages, synchronous_commit, redo-only wal, and pitr/replication.">
+      <h2 class="entry-title">Write-Ahead Log (WAL) — Crash Recovery &amp; the Durability Guarantee</h2>
+      <p class="entry-desc">Log-first rule, LSN/pd_lsn recovery replay (idempotent), checkpoints &amp; redo point, full-page writes vs torn pages, synchronous_commit, redo-only WAL, and PITR/replication.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">wal</span>
+        <span class="badge tag">durability</span>
+        <span class="badge tag">crash-recovery</span>
+        <span class="badge tag">checkpoint</span>
+        <span class="badge tag">full-page-write</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 6</span>
+        <span class="meta-dates">2026-06-30</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/table-bloat-and-autovacuum/index.html"
+       data-tags="vacuum autovacuum table-bloat dead-tuple vacuum-full pg-repack free-space-map visibility-map all-visible all-frozen freezing xid-wraparound relfrozenxid oldest-xmin anti-wraparound replication-slot reindex planner-statistics analyze interview-priority"
+       data-title="table bloat &amp; autovacuum — reclaiming what mvcc leaves behind"
+       data-desc="dead tuples → bloat; plain vacuum (reusable, fsm) vs vacuum full/pg_repack (shrink), the vm's two bits, freezing &amp; xid wraparound, and autovacuum triggers/tuning.">
+      <h2 class="entry-title">Table Bloat &amp; Autovacuum — Reclaiming What MVCC Leaves Behind</h2>
+      <p class="entry-desc">Dead tuples → bloat; plain VACUUM (reusable, FSM) vs VACUUM FULL/pg_repack (shrink), the VM's two bits, freezing &amp; XID wraparound, and autovacuum triggers/tuning.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">vacuum</span>
+        <span class="badge tag">autovacuum</span>
+        <span class="badge tag">table-bloat</span>
+        <span class="badge tag">freezing</span>
+        <span class="badge tag">xid-wraparound</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 6</span>
+        <span class="meta-dates">2026-06-17</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/mvcc/index.html"
+       data-tags="mvcc multi-version xmin xmax cmin cmax t_ctid version-chain snapshot xip-list visibility-check commit-log clog pg_xact hint-bits t_infomask hot-update heap-only-tuple lp-redirect dead-tuple oldest-xmin xmin-horizon snapshot-isolation interview-priority"
+       data-title="mvcc — how postgres implements multi-version concurrency control"
+       data-desc="version-stamped tuples (xmin/xmax/ctid chain), the xmin:xmax:xip snapshot, visibility rules + clog, hint bits (reads that write), hot updates, and the oldestxmin horizon.">
+      <h2 class="entry-title">MVCC — How Postgres Implements Multi-Version Concurrency Control</h2>
+      <p class="entry-desc">Version-stamped tuples (xmin/xmax/ctid chain), the xmin:xmax:xip snapshot, visibility rules + clog, hint bits (reads that write), HOT updates, and the OldestXmin horizon.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">mvcc</span>
+        <span class="badge tag">xmin</span>
+        <span class="badge tag">xmax</span>
+        <span class="badge tag">snapshot</span>
+        <span class="badge tag">hot-update</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 8</span>
+        <span class="meta-dates">2026-06-17</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/heap-storage-layout/index.html"
+       data-tags="storage heap-file page block 8kb-page line-pointer slot item-pointer tuple ctid tid relfilenode fork free-space-map visibility-map toast segment torn-page full-page-write indirection interview-priority"
+       data-title="how data is stored on disk — heap files, pages &amp; slots"
+       data-desc="heap files → 8 kb pages → line-pointer slots; tid indirection (logical slot vs physical bytes), relfilenode rewrites, forks/toast, and the torn-page → full-page-write hazard.">
+      <h2 class="entry-title">How Data Is Stored on Disk — Heap Files, Pages &amp; Slots</h2>
+      <p class="entry-desc">Heap files → 8 KB pages → line-pointer slots; TID indirection (logical slot vs physical bytes), relfilenode rewrites, forks/TOAST, and the torn-page → full-page-write hazard.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">storage</span>
+        <span class="badge tag">heap-file</span>
+        <span class="badge tag">page</span>
+        <span class="badge tag">line-pointer</span>
+        <span class="badge tag">ctid</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 8</span>
+        <span class="meta-dates">2026-06-17</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/deadlocks/index.html"
+       data-tags="transactions deadlock coffman-conditions mutual-exclusion hold-and-wait no-preemption circular-wait wait-for-graph deadlock-detection deadlock-timeout 40p01 lock-ordering livelock conservative-2pl interview-priority"
+       data-title="deadlocks — detection, prevention &amp; the coffman conditions"
+       data-desc="the four coffman conditions as the master key, the four handling strategies, postgres detect-and-abort (deadlock_timeout, 40p01, consistent lock ordering), and livelock vs deadlock.">
+      <h2 class="entry-title">Deadlocks — Detection, Prevention &amp; the Coffman Conditions</h2>
+      <p class="entry-desc">The four Coffman conditions as the master key, the four handling strategies, Postgres detect-and-abort (deadlock_timeout, 40P01, consistent lock ordering), and livelock vs deadlock.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">transactions</span>
+        <span class="badge tag">deadlock</span>
+        <span class="badge tag">circular-wait</span>
+        <span class="badge tag">wait-for-graph</span>
+        <span class="badge tag">livelock</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 3</span>
+        <span class="meta-dates">2026-06-15</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/two-phase-locking/index.html"
+       data-tags="transactions two-phase-locking 2pl strict-2pl ss2pl conservative-2pl shared-lock exclusive-lock lock-compatibility lock-point serializability pessimistic-concurrency cascading-aborts lock-upgrade mvcc interview-priority"
+       data-title="two-phase locking (2pl)"
+       data-desc="the growing/shrinking phases and lock-point serializability, s/x compatibility, the basic→strict→ss2pl→conservative variants with a lock-timing trace, and postgres's mvcc+strict-2pl hybrid.">
+      <h2 class="entry-title">Two-Phase Locking (2PL)</h2>
+      <p class="entry-desc">The growing/shrinking phases and lock-point serializability, S/X compatibility, the Basic→Strict→SS2PL→Conservative variants with a lock-timing trace, and Postgres's MVCC+strict-2PL hybrid.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">transactions</span>
+        <span class="badge tag">two-phase-locking</span>
+        <span class="badge tag">strict-2pl</span>
+        <span class="badge tag">lock-point</span>
+        <span class="badge tag">serializability</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 4</span>
+        <span class="meta-dates">2026-06-12</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/isolation-levels/index.html"
+       data-tags="transactions isolation-levels read-uncommitted read-committed repeatable-read serializable dirty-read non-repeatable-read phantom-read write-skew serialization-anomaly mvcc snapshot-isolation ssi predicate-locks 40001 interview-priority"
+       data-title="isolation levels &amp; read anomalies"
+       data-desc="the anomaly×level table, mvcc snapshot timing per level, postgres-vs-ansi divergence, write skew, ssi/predicate locks, and the 40001 retry contract.">
+      <h2 class="entry-title">Isolation Levels &amp; Read Anomalies</h2>
+      <p class="entry-desc">The anomaly×level table, MVCC snapshot timing per level, Postgres-vs-ANSI divergence, write skew, SSI/predicate locks, and the 40001 retry contract.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">transactions</span>
+        <span class="badge tag">isolation-levels</span>
+        <span class="badge tag">phantom-read</span>
+        <span class="badge tag">write-skew</span>
+        <span class="badge tag">mvcc</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 5</span>
+        <span class="meta-dates">2026-09-07</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/acid-properties/index.html"
+       data-tags="transactions acid atomicity consistency isolation durability wal write-ahead-log mvcc savepoint commit rollback serializability interview-priority"
+       data-title="acid properties"
+       data-desc="the four transaction guarantees: wal-backed atomicity (undo) &amp; durability (redo), why c is the application's job, isolation as a tunable dial, and the wedding-ceremony model.">
+      <h2 class="entry-title">ACID Properties</h2>
+      <p class="entry-desc">The four transaction guarantees: WAL-backed atomicity (undo) &amp; durability (redo), why C is the application's job, isolation as a tunable dial, and the wedding-ceremony model.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">transactions</span>
+        <span class="badge tag">acid</span>
+        <span class="badge tag">wal</span>
+        <span class="badge tag">mvcc</span>
+        <span class="badge tag">savepoint</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 5</span>
+        <span class="meta-dates">2026-06-10</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/partial-and-expression-indexes/index.html"
+       data-tags="indexes partial-index expression-index functional-index unique-constraint soft-delete case-insensitive write-tax interview-priority"
+       data-title="partial &amp; expression indexes"
+       data-desc="index a subset of rows (partial) or a transformed value (expression); partial unique for scoped constraints, case-insensitive uniqueness, and combining both.">
+      <h2 class="entry-title">Partial &amp; Expression Indexes</h2>
+      <p class="entry-desc">Index a subset of rows (partial) or a transformed value (expression); partial UNIQUE for scoped constraints, case-insensitive uniqueness, and combining both.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">indexes</span>
+        <span class="badge tag">partial-index</span>
+        <span class="badge tag">expression-index</span>
+        <span class="badge tag">unique-constraint</span>
+        <span class="badge tag">case-insensitive</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 4</span>
+        <span class="meta-dates">2026-06-06</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/clustered-vs-nonclustered-indexes/index.html"
+       data-tags="indexes clustered-index non-clustered-index secondary-index index-organized-table heap clustering-factor innodb postgres-cluster uuid interview-priority"
+       data-title="clustered vs non-clustered indexes"
+       data-desc="rows-in-the-leaf vs pointer-to-heap; the secondary-index double-lookup, postgres cluster (one-time, decays) vs innodb permanent pk clustering, and the clustering factor.">
+      <h2 class="entry-title">Clustered vs Non-clustered Indexes</h2>
+      <p class="entry-desc">Rows-in-the-leaf vs pointer-to-heap; the secondary-index double-lookup, Postgres CLUSTER (one-time, decays) vs InnoDB permanent PK clustering, and the clustering factor.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">indexes</span>
+        <span class="badge tag">clustered-index</span>
+        <span class="badge tag">non-clustered-index</span>
+        <span class="badge tag">clustering-factor</span>
+        <span class="badge tag">innodb</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 3</span>
+        <span class="meta-dates">2026-06-06</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/composite-indexes/index.html"
+       data-tags="indexes composite-index multicolumn-index leftmost-prefix column-order equality-before-range selectivity bitmap-scan skip-scan interview-priority"
+       data-title="composite indexes — column order &amp; the leftmost-prefix rule"
+       data-desc="the phone-book sort, the leftmost-prefix rule, equality-before-range column ordering, why one composite ≠ two singles, and bitmap/skip scans.">
+      <h2 class="entry-title">Composite Indexes — Column Order &amp; the Leftmost-Prefix Rule</h2>
+      <p class="entry-desc">The phone-book sort, the leftmost-prefix rule, equality-before-range column ordering, why one composite ≠ two singles, and bitmap/skip scans.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">indexes</span>
+        <span class="badge tag">composite-index</span>
+        <span class="badge tag">leftmost-prefix</span>
+        <span class="badge tag">column-order</span>
+        <span class="badge tag">equality-before-range</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 4</span>
+        <span class="meta-dates">2026-06-03</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/covering-indexes/index.html"
+       data-tags="indexes covering-index index-only-scan include-clause heap-fetch visibility-map mvcc payload-columns interview-priority"
+       data-title="covering indexes &amp; index-only scans"
+       data-desc="answering a query from the index alone: include payload columns, eliminating heap fetches, and why postgres's visibility map / mvcc can still force heap access.">
+      <h2 class="entry-title">Covering Indexes &amp; Index-Only Scans</h2>
+      <p class="entry-desc">Answering a query from the index alone: INCLUDE payload columns, eliminating heap fetches, and why Postgres's visibility map / MVCC can still force heap access.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">indexes</span>
+        <span class="badge tag">covering-index</span>
+        <span class="badge tag">index-only-scan</span>
+        <span class="badge tag">include-clause</span>
+        <span class="badge tag">visibility-map</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 4</span>
+        <span class="meta-dates">2026-06-03</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/schema-design-normalization/index.html"
+       data-tags="schema-design normalization er-diagram 1nf 2nf 3nf bcnf functional-dependency anomalies fundamentals"
+       data-title="schema design — er diagrams &amp; normalization (1nf → bcnf)"
+       data-desc="er modeling and normalization 1nf→bcnf: functional dependencies, partial/transitive dependencies, the three anomalies, and bcnf's edge case.">
+      <h2 class="entry-title">Schema Design — ER Diagrams &amp; Normalization (1NF → BCNF)</h2>
+      <p class="entry-desc">ER modeling and normalization 1NF→BCNF: functional dependencies, partial/transitive dependencies, the three anomalies, and BCNF's edge case.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">schema-design</span>
+        <span class="badge tag">normalization</span>
+        <span class="badge tag">er-diagram</span>
+        <span class="badge tag">bcnf</span>
+        <span class="badge tag">functional-dependency</span>
+        <span class="badge tag">fundamentals</span>
+        <span class="badge related">↔ 3</span>
+        <span class="meta-dates">2026-05-31</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/denormalization/index.html"
+       data-tags="denormalization performance materialized-view read-optimization redundancy counter-cache triggers anomalies system-design"
+       data-title="denormalization — when and why to break normalization rules"
+       data-desc="trading write complexity for read speed: counter columns, redundant copies, materialized views, consistency strategies, and the decision framework.">
+      <h2 class="entry-title">Denormalization — When and Why to Break Normalization Rules</h2>
+      <p class="entry-desc">Trading write complexity for read speed: counter columns, redundant copies, materialized views, consistency strategies, and the decision framework.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">denormalization</span>
+        <span class="badge tag">performance</span>
+        <span class="badge tag">materialized-view</span>
+        <span class="badge tag">read-optimization</span>
+        <span class="badge tag">counter-cache</span>
+        <span class="badge tag">system-design</span>
+        <span class="badge related">↔ 4</span>
+        <span class="meta-dates">2026-05-31</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/btree-indexes/index.html"
+       data-tags="indexes b-tree b+tree query-performance sequential-scan range-query expression-index disk-io interview-priority"
+       data-title="b-tree indexes — structure &amp; how range/equality queries use them"
+       data-desc="how a b-tree turns o(n) scans into o(log n) on-disk lookups; equality vs range traversal, order by for free, write tax, and why f(column) defeats the index.">
+      <h2 class="entry-title">B-tree Indexes — Structure &amp; How Range/Equality Queries Use Them</h2>
+      <p class="entry-desc">How a B-tree turns O(n) scans into O(log n) on-disk lookups; equality vs range traversal, ORDER BY for free, write tax, and why f(column) defeats the index.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">indexes</span>
+        <span class="badge tag">b-tree</span>
+        <span class="badge tag">query-performance</span>
+        <span class="badge tag">range-query</span>
+        <span class="badge tag">disk-io</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="badge related">↔ 5</span>
+        <span class="meta-dates">2026-05-31</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/relational-data-model/index.html"
+       data-tags="relational-model keys constraints schema-design foreign-keys primary-key normalization fundamentals"
+       data-title="relational data model"
+       data-desc="tables as sets of tuples; keys (super/candidate/primary/foreign), constraints, and 1:n/m:n/1:1 relationships — the foundation of sql.">
+      <h2 class="entry-title">Relational Data Model</h2>
+      <p class="entry-desc">Tables as sets of tuples; keys (super/candidate/primary/foreign), constraints, and 1:N/M:N/1:1 relationships — the foundation of SQL.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">relational-model</span>
+        <span class="badge tag">keys</span>
+        <span class="badge tag">constraints</span>
+        <span class="badge tag">foreign-keys</span>
+        <span class="badge tag">primary-key</span>
+        <span class="badge tag">fundamentals</span>
+        <span class="badge related">↔ 2</span>
+        <span class="meta-dates">2026-05-29</span>
+      </div>
+    </a>
+
+    <a class="entry-card" href="entries/data-models-overview/index.html"
+       data-tags="data-models nosql document key-value columnar graph mongodb polyglot-persistence fundamentals system-design"
+       data-title="data models overview — relational vs document vs key-value vs columnar vs graph"
+       data-desc="the five data models, how to pick by access pattern, relational-vs-document decision tests, and what mongoose populate / $lookup really do.">
+      <h2 class="entry-title">Data Models Overview — Relational vs Document vs Key-Value vs Columnar vs Graph</h2>
+      <p class="entry-desc">The five data models, how to pick by access pattern, relational-vs-document decision tests, and what Mongoose populate / $lookup really do.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">data-models</span>
+        <span class="badge tag">nosql</span>
+        <span class="badge tag">document</span>
+        <span class="badge tag">columnar</span>
+        <span class="badge tag">graph</span>
+        <span class="badge tag">system-design</span>
+        <span class="badge related">↔ 2</span>
+        <span class="meta-dates">2026-05-29</span>
+      </div>
+    </a>
+
+    <p class="empty-state" hidden>No entries match. Try a different search or clear filters.</p>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const themeBtn = document.getElementById('theme-toggle');
+    const updateIcon = () => themeBtn.textContent = root.dataset.theme === 'dark' ? '☀' : '◐';
+    updateIcon();
+    themeBtn.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
+      localStorage.setItem('teach-theme', next);
+      updateIcon();
+    });
+
+    const cards = Array.from(document.querySelectorAll('.entry-card'));
+    const search = document.querySelector('.search');
+    const emptyState = document.querySelector('.empty-state');
+    const activeTags = new Set();
+
+    function apply() {
+      const q = search.value.trim().toLowerCase();
+      let visible = 0;
+      cards.forEach(card => {
+        const matchText = !q || card.dataset.title.includes(q) || card.dataset.desc.includes(q);
+        const cardTags = new Set(card.dataset.tags.split(' ').filter(Boolean));
+        const matchTag = activeTags.size === 0 || [...activeTags].every(t => cardTags.has(t));
+        card.hidden = !(matchText && matchTag);
+        if (!card.hidden) visible++;
+      });
+      emptyState.hidden = visible > 0;
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (activeTags.size) params.set('tags', [...activeTags].join(','));
+      history.replaceState(null, '', params.toString() ? '?' + params : location.pathname);
+    }
+
+    search.addEventListener('input', () => { clearTimeout(search._t); search._t = setTimeout(apply, 150); });
+
+    document.querySelectorAll('.tag-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const tag = chip.dataset.tag;
+        if (!tag) { activeTags.clear(); document.querySelectorAll('.tag-chip').forEach(c => c.classList.remove('active')); }
+        else { activeTags.has(tag) ? activeTags.delete(tag) : activeTags.add(tag); chip.classList.toggle('active'); }
+        apply();
+      });
+    });
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('q')) { search.value = params.get('q'); }
+    if (params.get('tags')) params.get('tags').split(',').forEach(t => {
+      activeTags.add(t);
+      document.querySelector(`.tag-chip[data-tag="${t}"]`)?.classList.add('active');
+    });
+    apply();
+  </script>
+</body>
+</html>

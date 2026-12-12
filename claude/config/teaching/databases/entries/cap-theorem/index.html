@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CAP Theorem — databases</title>
+  <!-- Anti-flash dark mode: runs before first paint -->
+  <script>
+    (function() {
+      const saved = localStorage.getItem('teach-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = saved || (prefersDark ? 'dark' : 'light');
+    })();
+  </script>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+  <header class="entry-header">
+    <div class="entry-nav">
+      <a class="back-link" href="../../index.html">← databases book</a>
+      <a class="back-link global" href="../../../global-index.html">⊞ All topics</a>
+    </div>
+    <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">◐</button>
+  </header>
+
+  <article class="entry">
+    <h1>CAP Theorem</h1>
+
+    <!-- Section 1: Hook -->
+    <section class="hook">
+      <p class="hook-text">The moment a database's data lives on two or more nodes instead of one, a new question appears that a single node never has to answer: when those nodes cannot talk to each other, what does the system do? CAP theorem names the trade-off that follows — during a network <strong>partition</strong>, a distributed system must choose between <strong>Consistency</strong> and <strong>Availability</strong>. It cannot have both at once, no matter how it is built.</p>
+      <p class="hook-text">Formalized by Seth Gilbert and Nancy Lynch in 2002 from a conjecture Eric Brewer presented in 2000, it is one of the most quoted — and most misquoted — results in distributed systems.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">cap-theorem</span>
+        <span class="badge tag">distributed-systems</span>
+        <span class="badge tag">cp-vs-ap</span>
+        <span class="badge tag">network-partition</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="meta-dates">Created 2026-09-07 · Updated 2026-09-07</span>
+      </div>
+    </section>
+
+    <!-- Section 2: Key Components -->
+    <section id="key-components" class="key-components">
+      <h2>Key Components</h2>
+      <dl class="term-dl">
+        <dt>Consistency (CAP's C)</dt>
+        <dd>Every read gets the most recent write, or an error. All clients see the same data at the same time, regardless of which node they ask. Not the same guarantee as ACID's "C" — ACID consistency is about a transaction preserving database rules like unique keys.</dd>
+
+        <dt>Availability</dt>
+        <dd>Every request to a non-failing node gets a response — success or failure, never a hang. It says nothing about whether that response holds the latest data.</dd>
+
+        <dt>Partition tolerance</dt>
+        <dd>The system keeps operating despite an arbitrary number of messages being dropped or delayed between nodes. Not really optional: real networks partition eventually, so a system cannot choose to give this up.</dd>
+
+        <dt>Network partition</dt>
+        <dd>A period during which some nodes cannot communicate with others, even though each side is individually still running and reachable by clients.</dd>
+
+        <dt>CP vs AP</dt>
+        <dd>The actual choice CAP forces, scoped to the partition window only: a CP system refuses to answer rather than risk a stale read; an AP system answers with what it has rather than refuse.</dd>
+      </dl>
+    </section>
+
+    <!-- Section 3: Concrete Example -->
+    <section id="concrete">
+      <h2>Concrete Example</h2>
+      <p>Two nodes, A and B, replicate the same row — say, a user's account balance. Under normal operation both are reachable and both serve consistent, up-to-date answers.</p>
+      <pre><code class="lang-text">t0:  A and B agree: balance = 100
+t1:  Network partition — A and B can no longer reach each other
+t2:  Client writes balance = 50 to A
+t3:  A different client reads balance from B</code></pre>
+      <p>At <code>t3</code>, B faces a forced choice with only two possible answers:</p>
+      <pre><code class="lang-text">Option 1 (AP):  B returns its last known value, 100.
+                Available — B answered — but not consistent: it's stale.
+
+Option 2 (CP):  B refuses, or blocks until it can reach A to confirm.
+                Consistent — no stale data ever returned — but not available.</code></pre>
+      <p>There is no third option. B cannot both answer immediately <em>and</em> guarantee the answer reflects A's write, because it has no way to reach A and ask. This is the entire theorem, compressed into one row and one partition.</p>
+    </section>
+
+    <!-- Section 4: Visual Model -->
+    <section id="visual-model">
+      <h2>Visual Model</h2>
+      <p>Picture it as a decision node B must make the instant it discovers it cannot reach A. Everything before the partition is shared, uneventful history. Everything after the partition forks into exactly two branches, and B must commit to one. Step through the sequence below.</p>
+
+      <div class="visual-container">
+        <div class="step-info" aria-live="polite">Step <span id="step-num">1</span> of <span id="step-total">N</span></div>
+        <svg class="diagram-svg" viewBox="0 0 640 380" aria-label="Decision diagram: nodes A and B agree, a network partition occurs, a client writes to A, a client reads from B, and B must choose between the AP branch (return stale value, stay available) and the CP branch (refuse or block, stay consistent)">
+          <g id="cap-normal" class="step-el">
+            <rect x="60" y="20" width="110" height="46" rx="8" class="node-rect" /><text x="115" y="48" text-anchor="middle" class="node-text">Node A</text>
+            <rect x="470" y="20" width="110" height="46" rx="8" class="node-rect" /><text x="525" y="48" text-anchor="middle" class="node-text">Node B</text>
+            <line x1="170" y1="43" x2="470" y2="43" class="edge-line" />
+            <text x="320" y="35" text-anchor="middle" class="label-text">healthy link — both agree balance = 100</text>
+          </g>
+
+          <g id="cap-partition" class="step-el">
+            <line x1="300" y1="20" x2="340" y2="90" class="edge-line" stroke-dasharray="4,4" />
+            <line x1="340" y1="20" x2="300" y2="90" class="edge-line" stroke-dasharray="4,4" />
+            <text x="320" y="105" text-anchor="middle" class="label-text" font-weight="700">✕ network partition — A and B cannot reach each other</text>
+          </g>
+
+          <g id="cap-write" class="step-el">
+            <rect x="60" y="130" width="150" height="34" rx="6" class="node-rect" /><text x="135" y="152" text-anchor="middle" class="node-text" font-size="12">client writes bal=50 to A</text>
+            <line x1="135" y1="130" x2="115" y2="66" class="edge-line" marker-end="url(#arrowc)" />
+          </g>
+
+          <g id="cap-read" class="step-el">
+            <rect x="420" y="130" width="160" height="34" rx="6" class="node-rect" /><text x="500" y="152" text-anchor="middle" class="node-text" font-size="12">client reads balance from B</text>
+            <line x1="500" y1="130" x2="525" y2="66" class="edge-line" marker-end="url(#arrowc)" />
+          </g>
+
+          <g id="cap-decision" class="step-el">
+            <rect x="440" y="190" width="140" height="40" rx="8" class="node-rect" /><text x="510" y="215" text-anchor="middle" class="node-text" font-size="12">B must choose</text>
+            <line x1="500" y1="164" x2="510" y2="190" class="edge-line" marker-end="url(#arrowc)" />
+          </g>
+
+          <g id="cap-ap" class="step-el">
+            <line x1="480" y1="230" x2="330" y2="290" class="edge-line" marker-end="url(#arrowc)" />
+            <rect x="180" y="290" width="200" height="60" rx="8" class="node-rect" />
+            <text x="280" y="312" text-anchor="middle" class="node-text" font-weight="700">AP branch</text>
+            <text x="280" y="332" text-anchor="middle" class="node-text" font-size="11">returns 100 (stale)</text>
+            <text x="280" y="346" text-anchor="middle" class="label-text">available, not consistent</text>
+          </g>
+
+          <g id="cap-cp" class="step-el">
+            <line x1="540" y1="230" x2="540" y2="290" class="edge-line" marker-end="url(#arrowc)" />
+            <rect x="440" y="290" width="200" height="60" rx="8" class="node-rect" />
+            <text x="540" y="312" text-anchor="middle" class="node-text" font-weight="700">CP branch</text>
+            <text x="540" y="332" text-anchor="middle" class="node-text" font-size="11">refuses / blocks</text>
+            <text x="540" y="346" text-anchor="middle" class="label-text">consistent, not available</text>
+          </g>
+
+          <defs>
+            <marker id="arrowc" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" style="fill: var(--text-muted)" /></marker>
+          </defs>
+        </svg>
+        <div class="step-controls">
+          <button class="step-btn" id="prev-btn" disabled aria-label="Previous step">← Prev</button>
+          <button class="step-btn primary" id="next-btn" aria-label="Next step">Next →</button>
+          <button class="step-btn" id="reset-btn" aria-label="Reset">↺ Reset</button>
+        </div>
+        <p class="step-explanation" id="step-explanation">A and B agree — normal operation, healthy network.</p>
+      </div>
+
+      <p>Outside the partition window, a healthy network gives you both C and A at once — CAP has nothing to say about that case. It only forces a choice for as long as the partition lasts. And note it is not "pick any 2 of 3": partition tolerance is not something a real system can opt out of, so the only live choice is CP vs AP, scoped to the moment of partition.</p>
+    </section>
+
+    <!-- Section 5: Deeper -->
+    <details id="deeper" class="deeper">
+      <summary><h2>Deeper — Edge Cases &amp; Gotchas</h2></summary>
+      <div class="deeper-content">
+        <div class="antipattern">
+          <strong>Anti-pattern:</strong> "My app isn't distributed, so CAP doesn't apply to me."
+          <pre><code class="lang-text">App -> Redis cache -> Postgres primary
+       ^^^^^^^^^^^
+       two nodes holding a view of the same data, that can lose contact</code></pre>
+          <p>This is already a CAP situation. A Redis cache in front of a database is two nodes that can independently answer "what is the current value?" and can lose contact with each other. So is a read replica, and so is a multi-region deployment. The instant two nodes hold the same logical data and can partition, CAP governs what happens when they do — no explicit "distributed system" label required.</p>
+        </div>
+        <p><strong>The "pick 2 of 3, always" slogan is a well-known oversimplification.</strong> Brewer's own 2012 retrospective is explicit about this:</p>
+        <blockquote>"the '2 of 3' formulation was always misleading because it tended to oversimplify the tensions among properties."</blockquote>
+        <p>Partition tolerance is not a toggle a system designer can switch off — real networks partition regardless of preference. So framing CAP as "pick 2 of the 3 forever" misstates the theorem. The real, narrower claim: during an actual partition, and only then, a system must choose C or A. Outside a partition it can have both.</p>
+        <p><strong>Real systems, real choices.</strong> etcd, ZooKeeper, and Raft-based clusters choose CP — they refuse to serve writes or reads without a majority quorum, which is exactly right for leader election, distributed locks, and configuration state where a wrong answer is worse than no answer. Cassandra and DynamoDB (in its default mode) choose AP — appropriate for shopping carts, feeds, and session data, where a slightly stale answer beats an error page. A single-leader relational database with read replicas (Postgres, MySQL) usually behaves CP-ish in practice: replicas serve a bounded staleness window rather than silently wrong data straight from the primary.</p>
+        <p><strong>CAP's "C" is not ACID's "C," and conflating them is the single most common mistake in this topic.</strong> ACID consistency means a transaction leaves the database obeying its own declared rules — foreign keys, unique constraints, check constraints. CAP consistency means every node agrees on the most recent value. A system can satisfy one without the other; they measure entirely different things and only share a letter.</p>
+        <p><strong>CAP is silent about latency.</strong> It says nothing about how slow a "consistent" answer is allowed to be outside a partition — that gap is what the follow-on PACELC framing (Partition: Availability vs Consistency; Else: Latency vs Consistency) exists to cover, and it is worth knowing the name exists even without going deep on it here.</p>
+      </div>
+    </details>
+
+    <!-- Section 6: Cross-links & Sources -->
+    <section id="cross-links" class="cross-links">
+      <h2>See Also</h2>
+      <a class="related-card" href="../isolation-levels/index.html" data-entry="isolation-levels">
+        <strong>Isolation Levels &amp; Read Anomalies</strong>
+        <span>The same shape of trade-off one level down: SERIALIZABLE isolation trades throughput for correctness inside one database, the way CAP trades availability for consistency across machines during a partition.</span>
+      </a>
+
+      <div class="sources">
+        <h3>Sources consulted</h3>
+        <ul>
+          <li><a href="https://en.wikipedia.org/wiki/CAP_theorem" target="_blank" rel="noopener">Wikipedia — CAP theorem</a> — fetched 2026-09-07</li>
+          <li><a href="https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/" target="_blank" rel="noopener">Eric Brewer — CAP Twelve Years Later: How the "Rules" Have Changed</a> — fetched 2026-09-07</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Section 7: Adaptive Recall -->
+    <section id="recall" class="recall">
+      <h2>Test Yourself</h2>
+
+      <div class="quiz">
+        <div class="quiz-question">
+          <p class="question-text">A team says: "Our config-store cluster refuses to serve any read unless it can reach a majority of nodes." Is this system CP or AP?</p>
+          <div class="options" role="radiogroup">
+            <button class="option" data-correct="true">CP — it sacrifices availability to guarantee consistency</button>
+            <button class="option" data-correct="false">AP — it always eventually answers</button>
+            <button class="option" data-correct="false">Neither — CAP only applies to single-node databases</button>
+          </div>
+          <div class="feedback hidden">
+            <span class="feedback-icon"></span>
+            <p class="feedback-text">Refusing to answer without a majority quorum is choosing consistency over availability during a partition — the textbook CP behavior seen in etcd, ZooKeeper, and Raft clusters.</p>
+          </div>
+        </div>
+
+        <div class="quiz-question">
+          <p class="question-text">What would happen to an AP system's read latency and correctness during a long partition, versus a CP system's?</p>
+          <button class="reveal-btn">Show answer</button>
+          <div class="answer hidden">
+            <p>The AP system keeps answering quickly throughout the partition, but some answers may be stale for as long as the partition lasts — correctness degrades gracefully rather than failing outright. The CP system either blocks or errors for any request that cannot reach a majority, so its answers stay correct but its availability drops to zero on the minority side — and it stays that way until the partition heals, however long that takes.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </article>
+
+  <div class="link-popover" id="link-popover" hidden>
+    <strong class="popover-title"></strong>
+    <p class="popover-summary"></p>
+  </div>
+
+  <script>
+    // ── Dark mode toggle ──────────────────────────────────────────
+    const root = document.documentElement;
+    const themeBtn = document.getElementById('theme-toggle');
+    const updateIcon = () => themeBtn.textContent = root.dataset.theme === 'dark' ? '☀' : '◐';
+    updateIcon();
+    themeBtn.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
+      localStorage.setItem('teach-theme', next);
+      updateIcon();
+    });
+
+    // ── Copy buttons for <pre> blocks ─────────────────────────────
+    document.querySelectorAll('pre').forEach(pre => {
+      const btn = document.createElement('button');
+      btn.className = 'copy-btn';
+      btn.textContent = 'copy';
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(pre.innerText.replace('copy', '').trim());
+        btn.textContent = 'copied ✓';
+        setTimeout(() => btn.textContent = 'copy', 1500);
+      });
+      pre.style.position = 'relative';
+      pre.appendChild(btn);
+    });
+
+    // ── Interactive quiz ──────────────────────────────────────────
+    document.querySelectorAll('.quiz-question').forEach(q => {
+      const options = q.querySelectorAll('.option');
+      const feedback = q.querySelector('.feedback');
+      const feedbackIcon = q.querySelector('.feedback-icon');
+      const feedbackText = q.querySelector('.feedback-text');
+      options.forEach(opt => {
+        opt.addEventListener('click', () => {
+          if (q.dataset.answered) return;
+          q.dataset.answered = 'true';
+          const correct = opt.dataset.correct === 'true';
+          options.forEach(o => {
+            o.disabled = true;
+            if (o.dataset.correct === 'true') o.classList.add('correct');
+            else o.classList.add('wrong');
+          });
+          if (feedback) {
+            feedback.classList.remove('hidden');
+            feedbackIcon.textContent = correct ? '✓' : '✗';
+            feedback.classList.add(correct ? 'feedback-correct' : 'feedback-wrong');
+          }
+        });
+      });
+      const revealBtn = q.querySelector('.reveal-btn');
+      if (revealBtn) {
+        revealBtn.addEventListener('click', () => {
+          q.querySelector('.answer').classList.remove('hidden');
+          revealBtn.hidden = true;
+        });
+      }
+    });
+
+    // ── Step-reveal controls ────────────────────────────────────────
+    const steps = [
+      { activate: ['#cap-normal'], explanation: 'A and B agree — normal operation, healthy network. Both are consistent and available.' },
+      { activate: ['#cap-normal', '#cap-partition'], explanation: 'A network partition occurs. A and B can no longer exchange messages, though each is still individually running.' },
+      { activate: ['#cap-normal', '#cap-partition', '#cap-write'], explanation: 'A client writes balance = 50 to node A.' },
+      { activate: ['#cap-normal', '#cap-partition', '#cap-write', '#cap-read'], explanation: 'A different client reads the balance from node B — which cannot reach A to learn about the write.' },
+      { activate: ['#cap-normal', '#cap-partition', '#cap-write', '#cap-read', '#cap-decision'], explanation: 'B must now choose: answer with what it has, or refuse until it can confirm. There is no third option.' },
+      { activate: ['#cap-normal', '#cap-partition', '#cap-write', '#cap-read', '#cap-decision', '#cap-ap'], explanation: 'AP choice: B returns its last known value, 100. Available, but stale — not consistent.' },
+      { activate: ['#cap-normal', '#cap-partition', '#cap-write', '#cap-read', '#cap-decision', '#cap-cp'], explanation: 'CP choice: B refuses or blocks until it can reach A. Consistent, but not available.' },
+    ];
+    let currentStep = 0;
+    const stepNum = document.getElementById('step-num');
+    const stepTotal = document.getElementById('step-total');
+    const stepExp = document.getElementById('step-explanation');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    stepTotal.textContent = steps.length;
+    function applyStep(i) {
+      document.querySelectorAll('.diagram-svg .step-el').forEach(el => el.classList.remove('active'));
+      if (steps[i].activate) steps[i].activate.forEach(sel => {
+        document.querySelectorAll(sel).forEach(el => el.classList.add('active'));
+      });
+      stepExp.textContent = steps[i].explanation || '';
+      stepNum.textContent = i + 1;
+      prevBtn.disabled = i === 0;
+      nextBtn.disabled = i === steps.length - 1;
+    }
+    applyStep(0);
+    prevBtn.addEventListener('click', () => { if (currentStep > 0) applyStep(--currentStep); });
+    nextBtn.addEventListener('click', () => { if (currentStep < steps.length - 1) applyStep(++currentStep); });
+    resetBtn.addEventListener('click', () => { currentStep = 0; applyStep(0); });
+
+    // ── Cross-link hover preview ──────────────────────────────────
+    const popover = document.getElementById('link-popover');
+    const entryData = {
+      'isolation-levels': { title: 'Isolation Levels & Read Anomalies', summary: 'The anomaly×level table, MVCC snapshot timing per level, and the 40001 retry contract — the correctness-vs-throughput trade-off inside one database.' },
+    };
+    document.querySelectorAll('[data-entry]').forEach(link => {
+      link.addEventListener('mouseenter', e => {
+        const d = entryData[link.dataset.entry];
+        if (!d) return;
+        popover.querySelector('.popover-title').textContent = d.title;
+        popover.querySelector('.popover-summary').textContent = d.summary;
+        const rect = link.getBoundingClientRect();
+        popover.style.top = (rect.bottom + window.scrollY + 8) + 'px';
+        popover.style.left = Math.min(rect.left, window.innerWidth - 260) + 'px';
+        popover.hidden = false;
+      });
+      link.addEventListener('mouseleave', () => { popover.hidden = true; });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "mcpServers": {
+    "lazyweb": {
+      "headers": {
+        "Authorization": "Bearer ${LAZYWEB_TOKEN}"
+      },
+      "type": "http",
+      "url": "https://www.lazyweb.com/mcp"
+    },
+    "linear-server": {
+      "type": "http",
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "paper": {
+      "args": [
+        "mcp-remote",
+        "http://127.0.0.1:29979/mcp"
+      ],
+      "command": "npx"
+    },
+    "sentry": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@sentry/mcp-server@latest"
+      ],
+      "env": {
+        "SENTRY_ACCESS_TOKEN": "${SENTRY_ACCESS_TOKEN}"
+      }
+    },
+    "dart": {
+      "type": "stdio",
+      "command": "dart",
+      "args": [
+        "mcp-server"
+      ]
+    }
+  }
+}

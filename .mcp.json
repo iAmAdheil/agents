@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "github": {
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_MCP_PAT}"
+      },
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp"
+    },
+    "dagflo": {
+      "type": "http",
+      "url": "https://mcp.dagflo.com/mcp"
+    },
+    "cao-ops-mcp": {
+      "type": "stdio",
+      "command": "${HOME}/.local/bin/cao-ops-mcp-server",
+      "args": [],
+      "env": {
+        "CAO_API_HOST": "localhost",
+        "CAO_API_PORT": "9889"
+      }
+    }
+  }
+}

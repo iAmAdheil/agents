@@ -1,0 +1,78 @@
+# agents
+
+The config of all my coding agents in one place: Claude Code, Codex, OpenCode and Antigravity. It holds their instructions, rules, skills and MCP server lists. Secrets and runtime state stay out of git.
+
+## Set up a new machine
+
+```bash
+git clone https://github.com/iAmAdheil/agents.git ~/.agents
+~/.agents/setup.sh
+```
+
+The repo must be at `~/.agents`, because the links use paths relative to the home folder. `setup.sh` works on macOS and Linux, and you can run it again at any time. It does these steps:
+
+1. **Requirements.** It looks for git, python3, node (npx), jq, rsync, tmux, uv and CAO. If one is missing, it shows a warning, lists the install commands, and asks before it installs anything. `--yes` installs without the question. If nothing is missing, it continues.
+2. **Links.** It links each agent's config folder to this repo. If a real folder is already there, the script moves it to `<name>.backup-<time>` and copies the files that this repo does not have (logins, history) into the repo folder. It never deletes the old folder.
+3. **Commands.** It links `agents-mcp` into `~/.local/bin`.
+4. **Claude Code plugins.** It adds the marketplaces and installs the plugins that `claude/config/settings.json` turns on. `--no-plugins` skips this step.
+5. **MCP servers.** It runs `agents-mcp sync --scope global`, which writes the global MCP servers into each agent's config. `--no-mcp` skips this step.
+
+After the script:
+
+- Log in to each agent that you use.
+- Put the secrets in `~/.zshrc.local` (not in git), then run `agents-mcp sync --scope global` again if step 5 showed missing variables.
+
+| Variable | Used by |
+|---|---|
+| `GITHUB_MCP_PAT` | global MCP server `github` |
+| `LAZYWEB_TOKEN` | project MCP server `lazyweb` (only in projects that add it) |
+| `SENTRY_ACCESS_TOKEN` | project MCP server `sentry` (only in projects that add it) |
+
+## Layout
+
+| Path | Contents | Linked from |
+|---|---|---|
+| `AGENTS.md` | Global instructions for all agents | `codex/config/AGENTS.md`, `opencode/config/AGENTS.md`, `gemini/config/AGENTS.md` |
+| `rules/` | Rules that agents read when a task needs them | `claude/config/rules` |
+| `skills/` | Skills that every agent loads in every project | `skills` in each agent config folder |
+| `skill-library/` | Skills for some projects only. `skill-add <name>` copies one into a project | |
+| `.mcp.json` | Global MCP servers, with `${VAR}` placeholders | |
+| `.mcp.project.json` | Catalog of project MCP servers, with `${VAR}` placeholders | |
+| `bin/agents-mcp` | Adds MCP servers and writes them into each agent | `~/.local/bin/agents-mcp` |
+| `claude/config/` | Claude Code config | `~/.claude` |
+| `claude/.claude.json` | Claude Code state and MCP servers (not in git) | `~/.claude.json` |
+| `codex/config/` | Codex config | `~/.codex` |
+| `opencode/config/` | OpenCode config | `~/.config/opencode` |
+| `gemini/config/` | Antigravity config | `~/.gemini` |
+
+## MCP servers
+
+`agents-mcp` keeps the server lists in `.mcp.json` (global) and `.mcp.project.json` (catalog for projects). The sources hold `${VAR}` placeholders. `agents-mcp sync` writes the real values into each agent's config file. These files are not in git:
+
+- `claude/.claude.json`
+- `codex/config/config.toml`
+- `opencode/config/opencode.jsonc`
+- `gemini/config/config/mcp_config.json`
+
+```bash
+agents-mcp list
+agents-mcp add                      # asks: global or project
+agents-mcp sync --scope global
+agents-mcp sync --scope project     # in a project folder
+```
+
+## Skills in projects
+
+`~/.zshrc` loads `skill-library/skill-tools.zsh`:
+
+```bash
+skill-ls                 # library skills, and the ones in this project
+skill-add <name>         # copy into <project>/.claude/skills and <project>/.agents/skills
+skill-rm <name>          # remove both copies
+```
+
+Both copies are real folders, so you can commit them in the project.
+
+## What is not in git
+
+The `.gitignore` uses an allow list for the agent folders. Git ignores all files in them except the config files that it names. Logins, tokens, sessions, history, caches and plugin downloads stay on each machine. If an agent writes a new config file that you want to keep, add it to `.gitignore` with `!`.

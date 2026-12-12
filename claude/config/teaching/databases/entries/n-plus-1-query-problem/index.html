@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>N+1 Query Problem — databases</title>
+  <!-- Anti-flash dark mode: runs before first paint -->
+  <script>
+    (function() {
+      const saved = localStorage.getItem('teach-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = saved || (prefersDark ? 'dark' : 'light');
+    })();
+  </script>
+  <link rel="stylesheet" href="../../assets/style.css" />
+</head>
+<body>
+  <header class="entry-header">
+    <div class="entry-nav">
+      <a class="back-link" href="../../index.html">← databases book</a>
+      <a class="back-link global" href="../../../global-index.html">⊞ All topics</a>
+    </div>
+    <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme">◐</button>
+  </header>
+
+  <article class="entry">
+    <h1>N+1 Query Problem</h1>
+
+    <!-- Section 1: Hook -->
+    <section class="hook">
+      <p class="hook-text">An ORM saves you from writing SQL by <strong>lazy-loading</strong> related objects — fetching them only the moment your code touches them. That convenience has a cost: loop over N parent rows and touch a lazily-loaded relation on each one, and the ORM fires <strong>1 query for the parents plus N queries for the relation</strong> — N+1 queries where a single query would have done. It is the most common performance bug in ORM-backed applications, and the one most likely to be invisible until production traffic finds it.</p>
+      <div class="entry-meta">
+        <span class="bloom-badge bloom-some">Intermediate</span>
+        <span class="badge tag">n-plus-1</span>
+        <span class="badge tag">orm</span>
+        <span class="badge tag">lazy-loading</span>
+        <span class="badge tag">dataloader</span>
+        <span class="badge tag">graphql</span>
+        <span class="badge tag">interview-priority</span>
+        <span class="meta-dates">Created 2026-09-07 · Updated 2026-09-07</span>
+      </div>
+    </section>
+
+    <!-- Section 2: Key Components (Some calibration: definition list) -->
+    <section id="key-components" class="key-components">
+      <h2>Key Components</h2>
+      <dl class="term-dl">
+        <dt>Lazy loading</dt>
+        <dd>The ORM default: a related object is not fetched until your code actually accesses the attribute. Convenient, but it hides exactly when a query fires.</dd>
+
+        <dt>Eager loading</dt>
+        <dd>Telling the ORM in advance which relations you will need, so it fetches them upfront in one or two queries instead of one-per-access.</dd>
+
+        <dt>select_related (JOIN-based eager load)</dt>
+        <dd>Django's eager-load for a <strong>to-one</strong> relationship. Generates a single SQL <code>JOIN</code> so the parent and its related row arrive together.</dd>
+
+        <dt>prefetch_related (batched eager load)</dt>
+        <dd>Django's eager-load for a <strong>to-many</strong> relationship (Rails: <code>.includes</code>; SQLAlchemy: <code>selectinload</code>). Runs exactly 2 queries — one for the parents, one <code>WHERE id IN (...)</code> for the children — and joins them in application memory.</dd>
+
+        <dt>DataLoader</dt>
+        <dd>A library, originally from Facebook, that batches individual <code>.load(id)</code> calls queued within one tick of the event loop into a single <code>WHERE id IN (...)</code> query. The standard fix for N+1 in GraphQL servers.</dd>
+      </dl>
+    </section>
+
+    <!-- Section 3: Concrete Example -->
+    <section id="concrete">
+      <h2>Concrete Example</h2>
+      <p>A Django view rendering a list of posts with their author names.</p>
+      <pre><code class="lang-python">posts = Post.objects.all()        # 1 query
+for post in posts:
+    print(post.author.name)       # 1 query PER post</code></pre>
+      <p>With 50 posts, this is 51 queries: 1 to list the posts, 50 more — one per iteration — to lazily fetch each post's <code>author</code>. Each extra query is a full network round trip: parse, plan, execute, return. Under concurrent load, that round-trip overhead compounds and can exhaust the connection pool. The query works fine against 10 rows in a local test and falls over against 10,000 rows in production — the classic "works in dev, dies in prod" bug.</p>
+      <p>The fix for this <strong>to-one</strong> relationship (post → author) is <code>select_related</code>, which folds the lookup into a JOIN and collapses 51 queries to 1:</p>
+      <pre><code class="lang-python">posts = Post.objects.select_related('author')   # 1 query, JOINed
+for post in posts:
+    print(post.author.name)                      # no extra query — already loaded</code></pre>
+      <p>If the relation were <strong>to-many</strong> instead — say, each post's comments — the fix would be <code>prefetch_related</code>, which runs exactly 2 queries instead of 1 JOIN. The next section explains why that distinction (JOIN vs a second batched query) is not a stylistic choice.</p>
+    </section>
+
+    <!-- Section 4: Visual Model -->
+    <section id="visual-model">
+      <h2>Visual Model</h2>
+      <p>Think of it as a data-flow problem: how many trips does the data make between your application and the database? The N+1 pattern is a fan-out — one request per row, discovered one row at a time. The fix collapses that fan-out into a fixed number of trips, no matter how many rows there are. Toggle between the two flows below and step through each.</p>
+
+      <div class="algo-tabs" style="display:flex; gap:0.5rem; margin-bottom:1rem; flex-wrap:wrap;">
+        <button class="step-btn primary algo-tab" data-algo="np1" aria-pressed="true">N+1 (lazy loop)</button>
+        <button class="step-btn algo-tab" data-algo="batch" aria-pressed="false">2 queries (batched IN)</button>
+      </div>
+
+      <!-- ── N+1 panel ── -->
+      <div class="visual-container" data-algo="np1">
+        <div class="step-info" aria-live="polite">Step <span class="step-num">1</span> of <span class="step-total">N</span></div>
+        <svg class="diagram-svg" viewBox="0 0 640 300" aria-label="N+1 pattern: the app fetches N posts in one query, then for every post it fetches that post's author in a separate round trip, for N+1 total queries">
+          <text x="320" y="20" text-anchor="middle" class="label-text" font-weight="700" font-size="13">N+1 — one round trip per row, discovered one row at a time</text>
+
+          <rect x="20" y="40" width="90" height="40" rx="8" class="node-rect" />
+          <text x="65" y="65" text-anchor="middle" class="node-text">App</text>
+
+          <g id="np1-q0" class="step-el">
+            <line x1="110" y1="55" x2="230" y2="55" class="edge-line" marker-end="url(#arrow)" />
+            <text x="170" y="48" text-anchor="middle" class="label-text" font-size="11">query 1</text>
+          </g>
+          <rect x="230" y="35" width="120" height="45" rx="8" class="node-rect" />
+          <text x="290" y="53" text-anchor="middle" class="node-text" font-size="12">DB</text>
+          <text x="290" y="70" text-anchor="middle" class="node-text" font-size="10">SELECT * FROM posts</text>
+
+          <text x="20" y="115" class="label-text" font-size="12">50 posts returned. Now loop, touching post.author each time:</text>
+
+          <g id="np1-p1" class="step-el">
+            <rect x="20" y="130" width="70" height="30" rx="6" class="node-rect" /><text x="55" y="150" text-anchor="middle" class="node-text" font-size="11">post 1</text>
+            <line x1="90" y1="145" x2="200" y2="145" class="edge-line" marker-end="url(#arrow)" />
+            <rect x="200" y="130" width="120" height="30" rx="6" class="node-rect" /><text x="260" y="150" text-anchor="middle" class="node-text" font-size="10">query: author WHERE id=1</text>
+          </g>
+          <g id="np1-p2" class="step-el">
+            <rect x="20" y="168" width="70" height="30" rx="6" class="node-rect" /><text x="55" y="188" text-anchor="middle" class="node-text" font-size="11">post 2</text>
+            <line x1="90" y1="183" x2="200" y2="183" class="edge-line" marker-end="url(#arrow)" />
+            <rect x="200" y="168" width="120" height="30" rx="6" class="node-rect" /><text x="260" y="188" text-anchor="middle" class="node-text" font-size="10">query: author WHERE id=2</text>
+          </g>
+          <g id="np1-p3" class="step-el">
+            <rect x="20" y="206" width="70" height="30" rx="6" class="node-rect" /><text x="55" y="226" text-anchor="middle" class="node-text" font-size="11">post 3</text>
+            <line x1="90" y1="221" x2="200" y2="221" class="edge-line" marker-end="url(#arrow)" />
+            <rect x="200" y="206" width="120" height="30" rx="6" class="node-rect" /><text x="260" y="226" text-anchor="middle" class="node-text" font-size="10">query: author WHERE id=3</text>
+          </g>
+          <g id="np1-more" class="step-el">
+            <text x="20" y="260" class="label-text" font-size="12">… 47 more posts, 47 more round trips …</text>
+            <text x="20" y="282" class="label-text" font-weight="700" font-size="13">Total: 1 + 50 = 51 queries</text>
+          </g>
+
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" style="fill: var(--text-muted)" /></marker>
+          </defs>
+        </svg>
+        <div class="step-controls">
+          <button class="step-btn" data-panel="np1" data-dir="prev" disabled aria-label="Previous step">← Prev</button>
+          <button class="step-btn primary" data-panel="np1" data-dir="next" aria-label="Next step">Next →</button>
+          <button class="step-btn" data-panel="np1" data-dir="reset" aria-label="Reset">↺ Reset</button>
+        </div>
+        <p class="step-explanation" data-panel-exp="np1">The app runs 1 query to list posts.</p>
+      </div>
+
+      <!-- ── Batched panel ── -->
+      <div class="visual-container" data-algo="batch" hidden>
+        <div class="step-info" aria-live="polite">Step <span class="step-num">1</span> of <span class="step-total">N</span></div>
+        <svg class="diagram-svg" viewBox="0 0 640 260" aria-label="Batched fix: the app fetches N posts in one query, collects every author id, then fetches all needed authors in a single second query using WHERE id IN, for 2 queries total regardless of N">
+          <text x="320" y="20" text-anchor="middle" class="label-text" font-weight="700" font-size="13">Batched IN — exactly 2 round trips, regardless of N</text>
+
+          <rect x="20" y="40" width="90" height="40" rx="8" class="node-rect" />
+          <text x="65" y="65" text-anchor="middle" class="node-text">App</text>
+
+          <g id="b-q1" class="step-el">
+            <line x1="110" y1="55" x2="230" y2="55" class="edge-line" marker-end="url(#arrow2)" />
+            <text x="170" y="48" text-anchor="middle" class="label-text" font-size="11">query 1</text>
+          </g>
+          <rect x="230" y="35" width="140" height="45" rx="8" class="node-rect" />
+          <text x="300" y="53" text-anchor="middle" class="node-text" font-size="12">DB</text>
+          <text x="300" y="70" text-anchor="middle" class="node-text" font-size="10">SELECT * FROM posts</text>
+
+          <g id="b-collect" class="step-el">
+            <text x="20" y="110" class="label-text" font-size="12">50 posts returned. App collects every author_id in memory:</text>
+            <rect x="20" y="120" width="330" height="30" rx="6" class="node-rect" />
+            <text x="185" y="140" text-anchor="middle" class="node-text" font-size="11">author_ids = {1, 2, 3, ..., 41}  (unique set)</text>
+          </g>
+
+          <g id="b-q2" class="step-el">
+            <line x1="110" y1="180" x2="230" y2="180" class="edge-line" marker-end="url(#arrow2)" />
+            <text x="170" y="173" text-anchor="middle" class="label-text" font-size="11">query 2</text>
+            <rect x="230" y="160" width="220" height="45" rx="8" class="node-rect" />
+            <text x="340" y="178" text-anchor="middle" class="node-text" font-size="12">DB</text>
+            <text x="340" y="195" text-anchor="middle" class="node-text" font-size="10">SELECT * FROM authors WHERE id IN (1..41)</text>
+          </g>
+
+          <g id="b-join" class="step-el">
+            <text x="20" y="235" class="label-text" font-size="12">App stitches posts + authors via a hash map keyed by author_id.</text>
+            <text x="20" y="253" class="label-text" font-weight="700" font-size="13">Total: 1 + 1 = 2 queries, however large N is.</text>
+          </g>
+
+          <defs>
+            <marker id="arrow2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" style="fill: var(--text-muted)" /></marker>
+          </defs>
+        </svg>
+        <div class="step-controls">
+          <button class="step-btn" data-panel="batch" data-dir="prev" disabled aria-label="Previous step">← Prev</button>
+          <button class="step-btn primary" data-panel="batch" data-dir="next" aria-label="Next step">Next →</button>
+          <button class="step-btn" data-panel="batch" data-dir="reset" aria-label="Reset">↺ Reset</button>
+        </div>
+        <p class="step-explanation" data-panel-exp="batch">The app runs 1 query to list posts.</p>
+      </div>
+
+      <p><strong>The deeper point:</strong> a JOIN is not inherently slow, and it is the right tool for a <strong>to-one</strong> relation (no duplication risk — one author per post). But for a <strong>to-many</strong> relation, a JOIN duplicates every parent column once per child row: a post with 10 comments joined produces 10 copies of that post's columns. Join two to-many relations at once (comments <em>and</em> tags) and the duplication multiplies. A batched <code>IN</code> query returns each side at its exact row count and joins cheaply in application memory instead — that row-duplication cost, not JOIN performance, is the real reason to prefer batching for to-many relations.</p>
+    </section>
+
+    <!-- Section 5: Deeper -->
+    <details id="deeper" class="deeper">
+      <summary><h2>Deeper — Edge Cases &amp; Gotchas</h2></summary>
+      <div class="deeper-content">
+        <div class="antipattern">
+          <strong>Anti-pattern:</strong> eager-loading every relation on every query "just in case," instead of only where profiling shows a real N+1 cost.
+          <pre><code class="lang-python"># Loads comments and tags on every post fetch, even in code paths
+# that never touch either — pure waste on the common path.
+Post.objects.prefetch_related('comments', 'tags').all()</code></pre>
+          <p>Eager loading is not free: it fetches data the request may never use, spending memory and I/O the same way N+1 spends round trips. If a code path only sometimes needs a relation, eager-load it in the branch that needs it, not globally.</p>
+        </div>
+        <p><strong>GraphQL makes N+1 the default outcome, not an edge case.</strong> Each field on each returned object resolves independently — a nested resolver has no built-in awareness that a sibling object at the same level needs the same relation a moment later. Without a batching layer like DataLoader, a query nesting three levels of relations can trivially produce hundreds of database round trips from what reads as one GraphQL request.</p>
+        <p><strong>DataLoader's batching window is one event-loop tick, not one request.</strong> It coalesces every <code>.load(id)</code> call issued synchronously before the next tick, then fires one batched query — and it also memoizes: calling <code>.load(4)</code> twice inside the same request returns the cached promise the second time, so accidental duplicate lookups do not cost extra queries either.</p>
+        <p><strong>Skip the fix when it does not pay for itself.</strong> If N is small and bounded — say, a page that always shows at most 3 related items — and the code is not on a hot path, the engineering time to add eager loading can exceed the time it saves. Fix N+1 where measurement shows it actually costs something, not reflexively everywhere the pattern appears.</p>
+        <p><strong>The batch function's contract is strict, and violating it fails silently in the wrong ORM.</strong> DataLoader's own README states the batch function must return an array the same length as the keys array, with each index corresponding to the same index in the keys array — if a backend returns results in a different order or omits missing keys, the caller must re-align them before returning, or values get attached to the wrong keys.</p>
+      </div>
+    </details>
+
+    <!-- Section 6: Cross-links & Sources -->
+    <section id="cross-links" class="cross-links">
+      <h2>See Also</h2>
+      <a class="related-card" href="../join-algorithms/index.html" data-entry="join-algorithms">
+        <strong>Join Algorithms — Nested Loop, Hash Join &amp; Merge Join</strong>
+        <span>The application-level N+1 loop is structurally the same shape as a nested-loop join inside the query planner — same loop, three orders of magnitude apart in cost.</span>
+      </a>
+      <a class="related-card" href="../sql-fundamentals/index.html" data-entry="sql-fundamentals">
+        <strong>SQL Fundamentals — Joins, Aggregations, Subqueries &amp; CTEs</strong>
+        <span>select_related's fix is exactly a SQL JOIN — understanding JOIN semantics is what makes the fix legible rather than magic.</span>
+      </a>
+
+      <div class="sources">
+        <h3>Sources consulted</h3>
+        <ul>
+          <li><a href="https://docs.djangoproject.com/en/stable/ref/models/querysets/#select-related" target="_blank" rel="noopener">Django Documentation — QuerySet API: select_related() and prefetch_related()</a> — fetched 2026-09-07</li>
+          <li><a href="https://raw.githubusercontent.com/graphql/dataloader/main/README.md" target="_blank" rel="noopener">GitHub — graphql/dataloader README</a> — fetched 2026-09-07</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Section 7: Adaptive Recall -->
+    <section id="recall" class="recall">
+      <h2>Test Yourself</h2>
+
+      <div class="quiz">
+        <div class="quiz-question">
+          <p class="question-text">A view lists 50 orders, and for each order prints <code>order.customer.name</code> (each order has exactly one customer). What is the right fix?</p>
+          <div class="options" role="radiogroup">
+            <button class="option" data-correct="false">prefetch_related('customer') — batched IN query</button>
+            <button class="option" data-correct="true">select_related('customer') — a JOIN</button>
+            <button class="option" data-correct="false">Nothing — 51 queries is unavoidable here</button>
+          </div>
+          <div class="feedback hidden">
+            <span class="feedback-icon"></span>
+            <p class="feedback-text">customer is a to-one relation from order's side, so a JOIN carries no duplication risk — select_related folds it into 1 query with no row explosion.</p>
+          </div>
+        </div>
+
+        <div class="quiz-question">
+          <p class="question-text">What would happen if you used select_related (JOIN) instead of prefetch_related (batched IN) for a post's comments, where each post has many comments?</p>
+          <button class="reveal-btn">Show answer</button>
+          <div class="answer hidden">
+            <p>The JOIN would duplicate every post column once per comment row — a post with 10 comments returns 10 rows, each repeating the same post data. Joining a second to-many relation (like tags) in the same query would multiply that duplication further. The batched IN query avoids this because posts and comments are fetched at their true row counts and joined in application memory instead.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </article>
+
+  <div class="link-popover" id="link-popover" hidden>
+    <strong class="popover-title"></strong>
+    <p class="popover-summary"></p>
+  </div>
+
+  <script>
+    // ── Dark mode toggle ──────────────────────────────────────────
+    const root = document.documentElement;
+    const themeBtn = document.getElementById('theme-toggle');
+    const updateIcon = () => themeBtn.textContent = root.dataset.theme === 'dark' ? '☀' : '◐';
+    updateIcon();
+    themeBtn.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
+      localStorage.setItem('teach-theme', next);
+      updateIcon();
+    });
+
+    // ── Copy buttons for <pre> blocks ─────────────────────────────
+    document.querySelectorAll('pre').forEach(pre => {
+      const btn = document.createElement('button');
+      btn.className = 'copy-btn';
+      btn.textContent = 'copy';
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(pre.innerText.replace('copy', '').trim());
+        btn.textContent = 'copied ✓';
+        setTimeout(() => btn.textContent = 'copy', 1500);
+      });
+      pre.style.position = 'relative';
+      pre.appendChild(btn);
+    });
+
+    // ── Interactive quiz ──────────────────────────────────────────
+    document.querySelectorAll('.quiz-question').forEach(q => {
+      const options = q.querySelectorAll('.option');
+      const feedback = q.querySelector('.feedback');
+      const feedbackIcon = q.querySelector('.feedback-icon');
+      const feedbackText = q.querySelector('.feedback-text');
+      options.forEach(opt => {
+        opt.addEventListener('click', () => {
+          if (q.dataset.answered) return;
+          q.dataset.answered = 'true';
+          const correct = opt.dataset.correct === 'true';
+          options.forEach(o => {
+            o.disabled = true;
+            if (o.dataset.correct === 'true') o.classList.add('correct');
+            else o.classList.add('wrong');
+          });
+          if (feedback) {
+            feedback.classList.remove('hidden');
+            feedbackIcon.textContent = correct ? '✓' : '✗';
+            feedback.classList.add(correct ? 'feedback-correct' : 'feedback-wrong');
+          }
+        });
+      });
+      const revealBtn = q.querySelector('.reveal-btn');
+      if (revealBtn) {
+        revealBtn.addEventListener('click', () => {
+          q.querySelector('.answer').classList.remove('hidden');
+          revealBtn.hidden = true;
+        });
+      }
+    });
+
+    // ── Two-panel step-reveal diagrams (N+1 vs batched) ────────────
+    const panels = {
+      np1: {
+        steps: [
+          { activate: ['#np1-q0'], explanation: 'The app runs 1 query to list posts.' },
+          { activate: ['#np1-p1'], explanation: 'It touches post 1\'s author. Not loaded yet — a new query fires: SELECT * FROM authors WHERE id=1.' },
+          { activate: ['#np1-p1', '#np1-p2'], explanation: 'Same for post 2 — another separate round trip, discovered one row at a time.' },
+          { activate: ['#np1-p1', '#np1-p2', '#np1-p3'], explanation: 'And post 3. This repeats for every post in the list.' },
+          { activate: ['#np1-p1', '#np1-p2', '#np1-p3', '#np1-more'], explanation: 'After all 50 posts: 1 query for the list + 50 queries for authors = 51 total. Cost grows linearly with N.' },
+        ],
+      },
+      batch: {
+        steps: [
+          { activate: ['#b-q1'], explanation: 'The app runs 1 query to list posts.' },
+          { activate: ['#b-collect'], explanation: 'Instead of touching each author immediately, the app collects the unique set of author_ids it will need — no query fired yet.' },
+          { activate: ['#b-q2'], explanation: 'One second query fetches every needed author at once: WHERE id IN (...). This is query 2, and it is the last one.' },
+          { activate: ['#b-join'], explanation: 'The app joins posts to authors in memory via a hash map keyed by author_id. Total: 2 queries, regardless of whether N is 50 or 50,000.' },
+        ],
+      },
+    };
+
+    function setupPanel(name) {
+      const cfg = panels[name];
+      const container = document.querySelector(`.visual-container[data-algo="${name}"]`);
+      const svg = container.querySelector('.diagram-svg');
+      const stepNum = container.querySelector('.step-num');
+      const stepTotal = container.querySelector('.step-total');
+      const stepExp = container.querySelector(`[data-panel-exp="${name}"]`);
+      const prevBtn = container.querySelector('[data-dir="prev"]');
+      const nextBtn = container.querySelector('[data-dir="next"]');
+      const resetBtn = container.querySelector('[data-dir="reset"]');
+      let current = 0;
+      stepTotal.textContent = cfg.steps.length;
+
+      function apply(i) {
+        svg.querySelectorAll('.step-el').forEach(el => el.classList.remove('active'));
+        if (cfg.steps[i].activate) cfg.steps[i].activate.forEach(sel => {
+          svg.querySelectorAll(sel).forEach(el => el.classList.add('active'));
+        });
+        stepExp.textContent = cfg.steps[i].explanation || '';
+        stepNum.textContent = i + 1;
+        prevBtn.disabled = i === 0;
+        nextBtn.disabled = i === cfg.steps.length - 1;
+      }
+      apply(0);
+      prevBtn.addEventListener('click', () => { if (current > 0) apply(--current); });
+      nextBtn.addEventListener('click', () => { if (current < cfg.steps.length - 1) apply(++current); });
+      resetBtn.addEventListener('click', () => { current = 0; apply(0); });
+    }
+    setupPanel('np1');
+    setupPanel('batch');
+
+    // ── Tab toggle between the two panels ──────────────────────────
+    document.querySelectorAll('.algo-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.algo;
+        document.querySelectorAll('.algo-tab').forEach(t => {
+          t.classList.toggle('primary', t.dataset.algo === target);
+          t.setAttribute('aria-pressed', t.dataset.algo === target ? 'true' : 'false');
+        });
+        document.querySelectorAll('.visual-container[data-algo]').forEach(panel => {
+          panel.hidden = panel.dataset.algo !== target;
+        });
+      });
+    });
+
+    // ── Cross-link hover preview ──────────────────────────────────
+    const popover = document.getElementById('link-popover');
+    const entryData = {
+      'join-algorithms': { title: 'Join Algorithms — Nested Loop, Hash Join & Merge Join', summary: 'Three answers to one lookup question: nested loop, hash join, and merge join — and how the naive nested loop is structurally the N+1 problem, just at three orders of magnitude lower cost per iteration.' },
+      'sql-fundamentals': { title: 'SQL Fundamentals — Joins, Aggregations, Subqueries & CTEs', summary: 'Logical evaluation order as the master key; the cross-product join model — what select_related turns your loop into under the hood.' },
+    };
+    document.querySelectorAll('[data-entry]').forEach(link => {
+      link.addEventListener('mouseenter', e => {
+        const d = entryData[link.dataset.entry];
+        if (!d) return;
+        popover.querySelector('.popover-title').textContent = d.title;
+        popover.querySelector('.popover-summary').textContent = d.summary;
+        const rect = link.getBoundingClientRect();
+        popover.style.top = (rect.bottom + window.scrollY + 8) + 'px';
+        popover.style.left = Math.min(rect.left, window.innerWidth - 260) + 'px';
+        popover.hidden = false;
+      });
+      link.addEventListener('mouseleave', () => { popover.hidden = true; });
+    });
+  </script>
+</body>
+</html>
