@@ -268,8 +268,8 @@ def sync_project(dry_run=False, keep=None, targets=None):
     print(f"Project {root}: {', '.join(servers) or '(no servers)'}")
     try:
         run_rulesync(servers, targets, root, global_scope=False, dry_run=dry_run)
-    finally:   # The files hold secret values. agents-mcp add wrote the source file.
-        if not keep:
+    finally:   # also when rulesync stops after it wrote some files
+        if not keep and not dry_run:
             make_private([root / p for p in [PROJECT_SOURCE] + PROJECT_OUTPUTS])
 
 

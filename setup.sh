@@ -227,7 +227,8 @@ link_file() {  # <link path> <relative target> <absolute target>
     fi
   fi
   # The file gets secrets from agents-mcp sync. Only the user can read it.
-  [ -e "$abs" ] || (umask 077; echo '{}' > "$abs")
+  [ -e "$abs" ] || echo '{}' > "$abs"
+  chmod 600 "$abs"
   ln -s "$rel" "$link"
   info "linked $link -> $rel"
 }
