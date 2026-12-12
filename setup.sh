@@ -29,6 +29,7 @@ ORIG_PATH="$PATH"
 YES=0
 DO_PLUGINS=1
 DO_MCP=1
+NVM_VERSION="v0.42.0"   # nvm installs Node.js on apt and dnf systems
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -58,9 +59,20 @@ export PATH="$HOME/.local/bin:$PATH"
 for b in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
   if ! have brew && [ -x "$b" ]; then eval "$("$b" shellenv)"; fi
 done
-if ! have npx && [ -s "$HOME/.nvm/nvm.sh" ]; then
-  set +u; . "$HOME/.nvm/nvm.sh"; set -u
-fi
+# rulesync (agents-mcp sync) needs Node.js 22 or later. Older versions fail.
+node_ok() {
+  local v
+  have npx || return 1
+  v="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)" || return 1
+  [ "${v:-0}" -ge 22 ] 2>/dev/null
+}
+load_nvm() {  # Load nvm when PATH has no Node.js 22 or later and nvm is installed.
+  local nvm_sh="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+  if ! node_ok && [ -s "$nvm_sh" ]; then
+    set +u; . "$nvm_sh" || true; set -u
+  fi
+}
+load_nvm
 
 # ---------------------------------------------------------------------------
 # 1. System requirements
@@ -82,11 +94,12 @@ fi
 
 python_ok() { have python3 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; }
 
-# name | why it is needed | check
+# name | why it is needed | check. The script installs them in this order (cao needs uv).
 REQS=(
+  "curl|downloads the uv and nvm installers|have curl"
   "git|clone and update this repo|have git"
   "python3|the agents-mcp command (Python 3.9 or later)|python_ok"
-  "node|npx runs rulesync for agents-mcp|have npx"
+  "node|rulesync for agents-mcp (Node.js 22 or later)|node_ok"
   "jq|the Claude Code status line|have jq"
   "rsync|skill-add, and setup.sh backups|have rsync"
   "tmux|CAO agent sessions|have tmux"
@@ -97,7 +110,7 @@ REQS=(
 pkg_name() {  # <requirement> -> package name for $PM, or empty
   case "$PM:$1" in
     brew:python3) echo python ;;
-    apt:node|dnf:node) echo "nodejs npm" ;;
+    apt:node|dnf:node) echo "" ;;       # these package lists often have a Node.js older than 22: use nvm
     pacman:node) echo "nodejs npm" ;;
     pacman:python3) echo python ;;
     apt:uv|dnf:uv) echo "" ;;           # not in these package lists: use the official installer
@@ -111,6 +124,10 @@ install_cmd() {  # <requirement> -> the command that installs it
   if [ "$r" = cao ]; then echo "uv tool install cli-agent-orchestrator"; return; fi
   pkg="$(pkg_name "$r")"
   if [ "$r" = uv ] && [ -z "$pkg" ]; then echo "curl -LsSf https://astral.sh/uv/install.sh | sh"; return; fi
+  if [ "$r" = node ] && [ -z "$pkg" ]; then
+    echo "export NVM_DIR=\"\${NVM_DIR:-\$HOME/.nvm}\" && mkdir -p \"\$NVM_DIR\" && curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh | bash && . \"\$NVM_DIR/nvm.sh\" && nvm install --lts && nvm alias default 'lts/*'"
+    return
+  fi
   case "$PM" in
     brew) echo "brew install $pkg" ;;
     apt) echo "$SUDO apt-get install -y $pkg" ;;
@@ -125,13 +142,6 @@ for entry in "${REQS[@]}"; do
   IFS='|' read -r name why check <<<"$entry"
   if eval "$check"; then info "ok: $name"; else MISSING+=("$name|$why"); fi
 done
-
-if have node; then
-  node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
-  if [ "$node_major" -lt 22 ]; then
-    warn "Node.js $(node -v) is old. rulesync (used by agents-mcp sync) needs Node.js 22 or later. Update Node.js if step 5 fails."
-  fi
-fi
 
 if [ ${#MISSING[@]} -eq 0 ]; then
   info "All requirements are installed."
@@ -154,7 +164,11 @@ else
     IFS='|' read -r name why <<<"$m"
     printf '      %-8s %-48s %s\n' "$name" "$why" "$(install_cmd "$name")" >&2
   done
-  [ -n "$SUDO" ] && info "Some commands use sudo and can ask for your password."
+  uses_sudo=0
+  for m in "${MISSING[@]}"; do
+    case "$(install_cmd "${m%%|*}")" in sudo\ *) uses_sudo=1 ;; esac
+  done
+  [ "$uses_sudo" -eq 1 ] && info "Some commands use sudo and can ask for your password."
 
   if [ "$YES" -ne 1 ]; then
     if [ ! -t 0 ]; then
@@ -168,18 +182,34 @@ else
     esac
   fi
 
-  if [ "$PM" = apt ]; then $SUDO apt-get update; fi
-  # uv first, because CAO needs it.
-  for name in uv git python3 node jq rsync tmux cao; do
-    for m in "${MISSING[@]}"; do
-      [ "${m%%|*}" = "$name" ] || continue
-      cmd="$(install_cmd "$name")"
-      info "install $name: $cmd"
-      bash -c "$cmd"
-      export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-      hash -r
-    done
+  # sudo cannot ask for a password when there is no terminal.
+  if [ "$uses_sudo" -eq 1 ] && [ ! -t 0 ] && ! sudo -n true 2>/dev/null; then
+    die "Some installs need sudo, and sudo needs a password, but there is no terminal to ask for it. Run this script in a terminal."
+  fi
+
+  # MISSING has the order of REQS.
+  apt_updated=0
+  for m in "${MISSING[@]}"; do
+    name="${m%%|*}"
+    cmd="$(install_cmd "$name")"
+    case "$cmd" in
+      *"apt-get install"*)
+        if [ "$apt_updated" -eq 0 ]; then $SUDO apt-get update || die "apt-get update failed."; apt_updated=1; fi ;;
+    esac
+    info "install $name: $cmd"
+    bash -c "$cmd" || die "Could not install $name. Install it yourself, then run this script again."
+    export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+    hash -r
   done
+  load_nvm   # The nvm installer changes the shell config, not this shell.
+
+  # Check again. An install can complete and still not put the command in PATH.
+  still=""
+  for entry in "${REQS[@]}"; do
+    IFS='|' read -r name why check <<<"$entry"
+    eval "$check" || still="$still $name"
+  done
+  [ -z "$still" ] || die "These requirements are still missing after the install:$still. Install them yourself, then run this script again."
 fi
 
 # ---------------------------------------------------------------------------
