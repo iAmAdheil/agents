@@ -67,9 +67,14 @@ node_ok() {
   [ "${v:-0}" -ge 22 ] 2>/dev/null
 }
 load_nvm() {  # Load nvm when PATH has no Node.js 22 or later and nvm is installed.
-  local nvm_sh="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
-  if ! node_ok && [ -s "$nvm_sh" ]; then
-    set +u; . "$nvm_sh" || true; set -u
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if ! node_ok && [ -s "$NVM_DIR/nvm.sh" ]; then
+    # nvm.sh does not work with "set -eu". Load the default Node.js version, also
+    # when the current folder has an .nvmrc file.
+    set +eu
+    . "$NVM_DIR/nvm.sh" --no-use
+    nvm use --silent default >/dev/null 2>&1
+    set -eu
   fi
 }
 load_nvm
