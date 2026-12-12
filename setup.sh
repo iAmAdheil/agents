@@ -125,6 +125,13 @@ for entry in "${REQS[@]}"; do
   if eval "$check"; then info "ok: $name"; else MISSING+=("$name|$why"); fi
 done
 
+if have node; then
+  node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+  if [ "$node_major" -lt 22 ]; then
+    warn "Node.js $(node -v) is old. rulesync (used by agents-mcp sync) needs Node.js 22 or later. Update Node.js if step 5 fails."
+  fi
+fi
+
 if [ ${#MISSING[@]} -eq 0 ]; then
   info "All requirements are installed."
 else
@@ -153,7 +160,7 @@ else
       die "No terminal to ask for permission. Run again with --yes to install them, or install them yourself."
     fi
     printf 'Install them now? [y/N] '
-    read -r answer
+    read -r answer || answer=""
     case "$answer" in
       y|Y|yes|YES) ;;
       *) die "Nothing was installed. Install them yourself, then run this script again." ;;
