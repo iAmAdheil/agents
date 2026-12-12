@@ -21,6 +21,13 @@
 #   --no-mcp       skip step 6
 #   -h, --help     show this help
 
+# This script needs bash. "sh setup.sh" starts another shell (dash on Debian and Ubuntu),
+# which stops with an error that does not tell you why.
+if [ -z "${BASH_VERSION:-}" ]; then
+  echo "setup.sh: run this script with bash: bash setup.sh, or ~/.agents/setup.sh" >&2
+  exit 2
+fi
+
 set -euo pipefail
 
 AGENTS="$HOME/.agents"
@@ -47,6 +54,11 @@ warn() { printf 'WARNING: %s\n' "$*" >&2; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 timestamp() { date +%Y%m%d-%H%M%S; }
+
+# With sudo, HOME is often /root, and the links and files belong to root.
+if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+  die "Do not run this script with sudo. Run it as your own user: ~/.agents/setup.sh. It uses sudo only for the installs that need it."
+fi
 
 # The links use relative paths such as .agents/claude/config, so the repo must be at ~/.agents.
 if [ ! -d "$AGENTS" ] || [ "$(cd "$AGENTS" && pwd -P)" != "$SCRIPT_DIR" ]; then
