@@ -57,7 +57,7 @@ timestamp() { date +%Y%m%d-%H%M%S; }
 
 # With sudo, HOME is often /root, and the links and files belong to root.
 if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
-  die "Do not run this script with sudo. Run it as your own user: ~/.agents/setup.sh. It uses sudo only for the installs that need it."
+  die "Do not run this script with sudo. Run it as your own user: ~/.agents/setup.sh. It does not need sudo."
 fi
 
 # The links use relative paths such as .agents/claude/config, so the repo must be at ~/.agents.
