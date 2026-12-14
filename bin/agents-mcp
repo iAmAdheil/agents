@@ -74,6 +74,10 @@ PROJECT_OUTPUTS = [".codex/config.toml", "opencode.jsonc", ".agents/mcp_config.j
 # Global files that rulesync cannot read when they are empty (0 bytes).
 GLOBAL_FILES_TO_INIT = [HOME / ".gemini/config/mcp_config.json"]
 
+# The files that rulesync writes for GLOBAL_TARGETS. They hold real secrets.
+GLOBAL_OUTPUTS = [HOME / ".claude.json", HOME / ".codex/config.toml",
+                  HOME / ".config/opencode/opencode.jsonc", HOME / ".gemini/config/mcp_config.json"]
+
 # ${VAR} or ${VAR:-default}
 VAR_PATTERN = re.compile(r"\$\{(\w+)(?::-([^}]*))?\}")
 
@@ -89,9 +93,23 @@ def load(path):
     path = Path(path)
     if not path.exists() or path.stat().st_size == 0:
         return {"mcpServers": {}}
-    data = json.loads(path.read_text())
-    data.setdefault("mcpServers", {})
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as exc:
+        sys.exit(f"Error: {path} is not valid JSON: {exc}")
+    if not isinstance(data, dict) or not isinstance(data.setdefault("mcpServers", {}), dict):
+        sys.exit(f"Error: {path} must hold a JSON object with an \"mcpServers\" object.")
     return data
+
+
+def make_private(paths):
+    """Let only the user read these files, because they hold secrets."""
+    for path in paths:
+        try:
+            if path.exists():
+                path.chmod(0o600)
+        except OSError as exc:
+            print(f"Warning: could not make {path} private: {exc}")
 
 
 def save(path, data):
@@ -119,14 +137,15 @@ def resolve(value):
     result = walk(value)
     if missing:
         names = ", ".join(sorted(missing))
-        sys.exit(f"Error: these variables are not set: {names}.\n"
+        sys.exit(f"Error: these variables are not set, or they are empty: {names}.\n"
                  f"Put them in ~/.zshrc.local, open a new shell, and try again. Nothing changed.")
     return result
 
 
 def lookup(match, missing):
+    """An empty value counts as not set, as in the shell form ${VAR:-default}."""
     name, default = match.group(1), match.group(2)
-    if name in os.environ:
+    if os.environ.get(name):
         return os.environ[name]
     if default is not None:
         return default
@@ -226,7 +245,11 @@ def sync_global(dry_run=False, targets=None):
         if path.exists() and path.stat().st_size == 0:
             path.write_text("{}\n")
     print(f"Global: {', '.join(servers) or '(no servers)'}")
-    run_rulesync(servers, targets, HOME, global_scope=True, dry_run=dry_run)
+    try:
+        run_rulesync(servers, targets, HOME, global_scope=True, dry_run=dry_run)
+    finally:   # also when rulesync stops after it wrote some files
+        if not dry_run:
+            make_private(GLOBAL_OUTPUTS)
 
 
 def sync_project(dry_run=False, keep=None, targets=None):
@@ -243,7 +266,11 @@ def sync_project(dry_run=False, keep=None, targets=None):
         if not dry_run:
             git_exclude(root, [PROJECT_SOURCE] + PROJECT_OUTPUTS)
     print(f"Project {root}: {', '.join(servers) or '(no servers)'}")
-    run_rulesync(servers, targets, root, global_scope=False, dry_run=dry_run)
+    try:
+        run_rulesync(servers, targets, root, global_scope=False, dry_run=dry_run)
+    finally:   # also when rulesync stops after it wrote some files
+        if not keep and not dry_run:
+            make_private([root / p for p in [PROJECT_SOURCE] + PROJECT_OUTPUTS])
 
 
 # ---------------------------------------------------------------- prompts
@@ -332,7 +359,10 @@ def cmd_add(args):
     scope = args.scope or ask_choice("Scope", ["global", "project"])
     catalog = load(CATALOG)
     print(f"Catalog: {', '.join(catalog['mcpServers']) or '(empty)'}")
-    name = args.name or ask("Server name (a catalog name, or a new name)")
+    if args.name is not None:
+        name = args.name.strip()   # --name "" is an error, not a question
+    else:
+        name = ask("Server name (a catalog name, or a new name)")
     if not name:
         sys.exit("Error: a server name is necessary.")
 
@@ -378,16 +408,22 @@ def cmd_remove(args):
     scope = args.scope or ask_choice("Scope", ["global", "project"])
     path = GLOBAL_SOURCE if scope == "global" else project_root() / PROJECT_SOURCE
     data = load(path)
-    if args.name not in data["mcpServers"]:
-        sys.exit(f"Error: '{args.name}' is not in {path}.")
-    del data["mcpServers"][args.name]
-    save(path, data)
-    print(f"Removed '{args.name}' from {path}")
-    if args.catalog:
-        catalog = load(CATALOG)
-        if catalog["mcpServers"].pop(args.name, None) is not None:
-            save(CATALOG, catalog)
-            print(f"Removed '{args.name}' from {CATALOG}")
+    in_scope = args.name in data["mcpServers"]
+    catalog = load(CATALOG) if args.catalog else {"mcpServers": {}}
+    in_catalog = args.name in catalog["mcpServers"]
+    if not in_scope and not in_catalog:
+        where = f"{path} or {CATALOG}" if args.catalog else str(path)
+        sys.exit(f"Error: '{args.name}' is not in {where}.")
+    if in_scope:
+        del data["mcpServers"][args.name]
+        save(path, data)
+        print(f"Removed '{args.name}' from {path}")
+    if in_catalog:
+        del catalog["mcpServers"][args.name]
+        save(CATALOG, catalog)
+        print(f"Removed '{args.name}' from {CATALOG}")
+    if not in_scope:
+        return   # The agents do not have this server, so there is nothing to sync.
     if scope == "global":
         sync_global()
     else:
