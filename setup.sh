@@ -201,9 +201,11 @@ link_dir() {  # <link path> <relative target> <absolute target>
     backup="$link.backup-$(timestamp)"
     mv "$link" "$backup"
     info "moved the old $link to $backup"
-    # Keep logins and history from the old folder. Files from the repo win.
-    rsync -a --ignore-existing "$backup/" "$abs/"
-    info "copied the files that ~/.agents does not have from $backup"
+    if [ -d "$backup" ]; then
+      # Keep logins and history from the old folder. Files from the repo win.
+      rsync -a --ignore-existing "$backup/" "$abs/"
+      info "copied the files that ~/.agents does not have from $backup"
+    fi
   fi
   mkdir -p "$(dirname "$link")"
   ln -s "$rel" "$link"
@@ -216,8 +218,9 @@ link_file() {  # <link path> <relative target> <absolute target>
   if [ -L "$link" ]; then
     if [ "$(readlink "$link")" = "$rel" ]; then info "ok: $link -> $rel"; return; fi
     rm "$link"
-  elif [ -f "$link" ]; then
-    if [ ! -e "$abs" ]; then
+  elif [ -e "$link" ]; then
+    # A file goes into the repo folder. A folder or a second file goes to a backup.
+    if [ -f "$link" ] && [ ! -e "$abs" ]; then
       mv "$link" "$abs"
       info "moved the old $link into ~/.agents (git ignores it)"
     else
@@ -272,7 +275,8 @@ for cmd in agents-mcp; do
     info "ok: $link"
   else
     if [ -e "$link" ] || [ -L "$link" ]; then
-      mv "$link" "$link.backup-$(timestamp)"; info "moved the old $link to $link.backup-*"
+      backup="$link.backup-$(timestamp)"
+      mv "$link" "$backup"; info "moved the old $link to $backup"
     fi
     ln -s "$rel" "$link"; info "linked $link -> $rel"
   fi
