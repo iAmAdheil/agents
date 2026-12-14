@@ -54,7 +54,11 @@ node_modules/
 
 # Antigravity (~/.gemini -> gemini/config)
 # config/mcp_config.json holds the MCP servers with real tokens.
+# antigravity-cli/settings.json stays out too: Antigravity writes the folders that you
+# trust into it, and they are different on each machine. setup.sh makes it from
+# gemini/antigravity-settings.json when it is missing.
 /gemini/*
+!/gemini/antigravity-settings.json
 !/gemini/config/
 /gemini/config/*
 !/gemini/config/AGENTS.md
@@ -62,6 +66,3 @@ node_modules/
 !/gemini/config/config/
 /gemini/config/config/*
 !/gemini/config/config/config.json
-!/gemini/config/antigravity-cli/
-/gemini/config/antigravity-cli/*
-!/gemini/config/antigravity-cli/settings.json

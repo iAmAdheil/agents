@@ -217,6 +217,17 @@ link_dir  "$HOME/.codex"           ".agents/codex/config"       "$AGENTS/codex/c
 link_dir  "$HOME/.config/opencode" "../.agents/opencode/config" "$AGENTS/opencode/config"
 link_dir  "$HOME/.gemini"          ".agents/gemini/config"      "$AGENTS/gemini/config"
 
+# Antigravity writes the folders that you trust into its settings file, so git does not
+# track that file. A new machine starts from the shared settings in the repo.
+AGY_SETTINGS="gemini/config/antigravity-cli/settings.json"
+if [ -e "$AGENTS/$AGY_SETTINGS" ]; then
+  info "ok: $AGY_SETTINGS"
+else
+  mkdir -p "$(dirname "$AGENTS/$AGY_SETTINGS")"
+  cp "$AGENTS/gemini/antigravity-settings.json" "$AGENTS/$AGY_SETTINGS"
+  info "made $AGY_SETTINGS from gemini/antigravity-settings.json"
+fi
+
 # ---------------------------------------------------------------------------
 # 3. Skill library (separate repo)
 # ---------------------------------------------------------------------------
