@@ -7,6 +7,8 @@
 # Steps:
 #   1. Find missing system requirements. If some are missing, show a warning,
 #      list what it will install, and ask before it installs anything.
+#      The script never installs Node.js. Install Node.js 22 or later yourself
+#      (with nvm, fnm, volta, or your package manager) before you run it.
 #   2. Link each agent's config folder to ~/.agents (~/.claude, ~/.claude.json,
 #      ~/.codex, ~/.config/opencode, ~/.gemini). An existing folder is moved to
 #      <name>.backup-<time>, never deleted.
@@ -29,7 +31,6 @@ ORIG_PATH="$PATH"
 YES=0
 DO_PLUGINS=1
 DO_MCP=1
-NVM_VERSION="v0.42.0"   # nvm installs Node.js on apt and dnf systems
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -66,7 +67,7 @@ node_ok() {
   v="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)" || return 1
   [ "${v:-0}" -ge 22 ] 2>/dev/null
 }
-load_nvm() {  # Load nvm when PATH has no Node.js 22 or later and nvm is installed.
+load_nvm() {  # Use an installed nvm when PATH has no Node.js 22 or later. It never installs anything.
   export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
   if ! node_ok && [ -s "$NVM_DIR/nvm.sh" ]; then
     # nvm.sh does not work with "set -eu". Load the default Node.js version, also
@@ -101,7 +102,7 @@ python_ok() { have python3 && python3 -c 'import sys; sys.exit(sys.version_info 
 
 # name | why it is needed | check. The script installs them in this order (cao needs uv).
 REQS=(
-  "curl|downloads the uv and nvm installers|have curl"
+  "curl|downloads the uv installer|have curl"
   "git|clone and update this repo|have git"
   "python3|the agents-mcp command (Python 3.9 or later)|python_ok"
   "node|rulesync for agents-mcp (Node.js 22 or later)|node_ok"
@@ -115,11 +116,10 @@ REQS=(
 pkg_name() {  # <requirement> -> package name for $PM, or empty
   case "$PM:$1" in
     brew:python3) echo python ;;
-    apt:node|dnf:node) echo "" ;;       # these package lists often have a Node.js older than 22: use nvm
-    pacman:node) echo "nodejs npm" ;;
     pacman:python3) echo python ;;
     apt:uv|dnf:uv) echo "" ;;           # not in these package lists: use the official installer
     *:cao) echo "" ;;
+    *:node) echo "" ;;                  # the user installs Node.js: see MANUAL below
     *) echo "$1" ;;
   esac
 }
@@ -129,10 +129,7 @@ install_cmd() {  # <requirement> -> the command that installs it
   if [ "$r" = cao ]; then echo "uv tool install cli-agent-orchestrator"; return; fi
   pkg="$(pkg_name "$r")"
   if [ "$r" = uv ] && [ -z "$pkg" ]; then echo "curl -LsSf https://astral.sh/uv/install.sh | sh"; return; fi
-  if [ "$r" = node ] && [ -z "$pkg" ]; then
-    echo "export NVM_DIR=\"\${NVM_DIR:-\$HOME/.nvm}\" && mkdir -p \"\$NVM_DIR\" && curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh | bash && . \"\$NVM_DIR/nvm.sh\" && nvm install --lts && nvm alias default 'lts/*'"
-    return
-  fi
+  if [ "$r" = node ]; then echo ""; return; fi
   case "$PM" in
     brew) echo "brew install $pkg" ;;
     apt) echo "$SUDO apt-get install -y $pkg" ;;
@@ -142,10 +139,23 @@ install_cmd() {  # <requirement> -> the command that installs it
   esac
 }
 
+# MANUAL: the requirements that this script never installs (Node.js).
+MANUAL="node"
 MISSING=()
 for entry in "${REQS[@]}"; do
   IFS='|' read -r name why check <<<"$entry"
   if eval "$check"; then info "ok: $name"; else MISSING+=("$name|$why"); fi
+done
+
+# Stop before any question or install when a manual requirement is missing.
+for m in "${MISSING[@]+"${MISSING[@]}"}"; do
+  case " $MANUAL " in *" ${m%%|*} "*) ;; *) continue ;; esac
+  found="not found"
+  if have node; then found="$(node --version 2>/dev/null || echo "unknown version") at $(command -v node)"; fi
+  die "Node.js 22 or later is necessary (rulesync, for agents-mcp sync). Found: $found.
+       This script does not install Node.js. Install or select Node.js 22 or later with
+       your Node.js manager (for example nvm, fnm, volta, or your package manager),
+       open a new shell, then run this script again. Nothing was installed."
 done
 
 if [ ${#MISSING[@]} -eq 0 ]; then
@@ -206,7 +216,6 @@ else
     export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
     hash -r
   done
-  load_nvm   # The nvm installer changes the shell config, not this shell.
 
   # Check again. An install can complete and still not put the command in PATH.
   still=""
