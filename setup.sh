@@ -5,10 +5,9 @@
 #   ~/.agents/setup.sh
 #
 # Steps:
-#   1. Find missing system requirements. If some are missing, show a warning,
-#      list what it will install, and ask before it installs anything.
-#      The script never installs Node.js. Install Node.js 22 or later yourself
-#      (with nvm, fnm, volta, or your package manager) before you run it.
+#   1. Check the system requirements. This script never installs them. If one is
+#      missing, it lists the missing ones with an example install command, and stops
+#      before it changes anything. Install them yourself, then run it again.
 #   2. Link each agent's config folder to ~/.agents (~/.claude, ~/.claude.json,
 #      ~/.codex, ~/.config/opencode, ~/.gemini). An existing folder is moved to
 #      <name>.backup-<time>, never deleted.
@@ -18,7 +17,6 @@
 #   6. Write the global MCP servers into each agent (agents-mcp sync).
 #
 # Options:
-#   -y, --yes      install missing requirements without a question
 #   --no-plugins   skip step 5
 #   --no-mcp       skip step 6
 #   -h, --help     show this help
@@ -28,13 +26,11 @@ set -euo pipefail
 AGENTS="$HOME/.agents"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ORIG_PATH="$PATH"
-YES=0
 DO_PLUGINS=1
 DO_MCP=1
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    -y|--yes) YES=1 ;;
     --no-plugins) DO_PLUGINS=0 ;;
     --no-mcp) DO_MCP=0 ;;
     -h|--help) awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"; exit 0 ;;
@@ -81,28 +77,22 @@ load_nvm() {  # Use an installed nvm when PATH has no Node.js 22 or later. It ne
 load_nvm
 
 # ---------------------------------------------------------------------------
-# 1. System requirements
+# 1. System requirements (check only: this script never installs them)
 # ---------------------------------------------------------------------------
 step "Check system requirements"
 
-OS="$(uname -s)"
-PM=""
+PM=""   # only for the example install commands
 if have brew; then PM=brew
 elif have apt-get; then PM=apt
 elif have dnf; then PM=dnf
 elif have pacman; then PM=pacman
-fi
-
-SUDO=""
-if [ "$PM" != brew ] && [ -n "$PM" ] && [ "$(id -u)" -ne 0 ]; then
-  if have sudo; then SUDO="sudo"; else SUDO="__none__"; fi
+elif [ "$(uname -s)" = Darwin ]; then PM=brew
 fi
 
 python_ok() { have python3 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; }
 
-# name | why it is needed | check. The script installs them in this order (cao needs uv).
+# name | why it is needed | check
 REQS=(
-  "curl|downloads the uv installer|have curl"
   "git|clone and update this repo|have git"
   "python3|the agents-mcp command (Python 3.9 or later)|python_ok"
   "node|rulesync for agents-mcp (Node.js 22 or later)|node_ok"
@@ -113,118 +103,47 @@ REQS=(
   "cao|the cao-ops-mcp MCP server (cli-agent-orchestrator)|have cao-ops-mcp-server"
 )
 
-pkg_name() {  # <requirement> -> package name for $PM, or empty
-  case "$PM:$1" in
-    brew:python3) echo python ;;
-    pacman:python3) echo python ;;
-    apt:uv|dnf:uv) echo "" ;;           # not in these package lists: use the official installer
-    *:cao) echo "" ;;
-    *:node) echo "" ;;                  # the user installs Node.js: see MANUAL below
-    *) echo "$1" ;;
+hint() {  # <requirement> -> an example install command. This script does not run it.
+  local pkg=$1 found="not found"
+  case "$1" in
+    node)
+      if have node; then found="$(node --version 2>/dev/null || echo "unknown version")"; fi
+      echo "install or select it with your Node.js manager, e.g. nvm, fnm, volta (found: $found)"
+      return ;;
+    cao) echo "uv tool install cli-agent-orchestrator"; return ;;
+    uv) if [ "$PM" != brew ]; then echo "curl -LsSf https://astral.sh/uv/install.sh | sh"; return; fi ;;
+    python3) case "$PM" in brew|pacman) pkg=python ;; esac ;;
   esac
-}
-
-install_cmd() {  # <requirement> -> the command that installs it
-  local r=$1 pkg
-  if [ "$r" = cao ]; then echo "uv tool install cli-agent-orchestrator"; return; fi
-  pkg="$(pkg_name "$r")"
-  if [ "$r" = uv ] && [ -z "$pkg" ]; then echo "curl -LsSf https://astral.sh/uv/install.sh | sh"; return; fi
-  if [ "$r" = node ]; then echo ""; return; fi
   case "$PM" in
     brew) echo "brew install $pkg" ;;
-    apt) echo "$SUDO apt-get install -y $pkg" ;;
-    dnf) echo "$SUDO dnf install -y $pkg" ;;
-    pacman) echo "$SUDO pacman -S --needed --noconfirm $pkg" ;;
-    *) echo "" ;;
+    apt) echo "sudo apt-get install $pkg" ;;
+    dnf) echo "sudo dnf install $pkg" ;;
+    pacman) echo "sudo pacman -S $pkg" ;;
+    *) echo "install $pkg with your package manager" ;;
   esac
 }
 
-# MANUAL: the requirements that this script never installs (Node.js).
-MANUAL="node"
 MISSING=()
 for entry in "${REQS[@]}"; do
   IFS='|' read -r name why check <<<"$entry"
   if eval "$check"; then info "ok: $name"; else MISSING+=("$name|$why"); fi
 done
 
-# Stop before any question or install when a manual requirement is missing.
-for m in "${MISSING[@]+"${MISSING[@]}"}"; do
-  case " $MANUAL " in *" ${m%%|*} "*) ;; *) continue ;; esac
-  found="not found"
-  if have node; then found="$(node --version 2>/dev/null || echo "unknown version") at $(command -v node)"; fi
-  die "Node.js 22 or later is necessary (rulesync, for agents-mcp sync). Found: $found.
-       This script does not install Node.js. Install or select Node.js 22 or later with
-       your Node.js manager (for example nvm, fnm, volta, or your package manager),
-       open a new shell, then run this script again. Nothing was installed."
-done
-
-if [ ${#MISSING[@]} -eq 0 ]; then
-  info "All requirements are installed."
-else
-  if [ "$OS" = Darwin ] && [ "$PM" != brew ]; then
-    die "Homebrew is not installed. Install it from https://brew.sh, then run this script again."
-  fi
-  if [ -z "$PM" ]; then
-    printf '\n'; warn "No known package manager (brew, apt-get, dnf, pacman). Install these yourself, then run this script again:"
-    for m in "${MISSING[@]}"; do IFS='|' read -r name why <<<"$m"; printf '      %-8s %s\n' "$name" "$why" >&2; done
-    exit 1
-  fi
-  if [ "$SUDO" = "__none__" ]; then
-    die "Some requirements are missing, and sudo is not available. Run this script as root, or install them yourself."
-  fi
-
+if [ ${#MISSING[@]} -gt 0 ]; then
   printf '\n'
-  warn "These system requirements are missing. This script will install them on this machine:"
+  warn "Some system requirements are missing. This script does not install them."
+  printf '    Install them yourself, open a new shell, then run this script again.\n' >&2
+  printf '    The commands are examples. Nothing was changed on this machine.\n\n' >&2
   for m in "${MISSING[@]}"; do
     IFS='|' read -r name why <<<"$m"
-    printf '      %-8s %-48s %s\n' "$name" "$why" "$(install_cmd "$name")" >&2
+    printf '      %-8s %-52s %s\n' "$name" "$why" "$(hint "$name")" >&2
   done
-  uses_sudo=0
-  for m in "${MISSING[@]}"; do
-    case "$(install_cmd "${m%%|*}")" in sudo\ *) uses_sudo=1 ;; esac
-  done
-  [ "$uses_sudo" -eq 1 ] && info "Some commands use sudo and can ask for your password."
-
-  if [ "$YES" -ne 1 ]; then
-    if [ ! -t 0 ]; then
-      die "No terminal to ask for permission. Run again with --yes to install them, or install them yourself."
-    fi
-    printf 'Install them now? [y/N] '
-    read -r answer || answer=""
-    case "$answer" in
-      y|Y|yes|YES) ;;
-      *) die "Nothing was installed. Install them yourself, then run this script again." ;;
-    esac
+  if [ "$(uname -s)" = Darwin ] && ! have brew; then
+    printf '\n    Homebrew is not installed. To use the brew commands, install it first: https://brew.sh\n' >&2
   fi
-
-  # sudo cannot ask for a password when there is no terminal.
-  if [ "$uses_sudo" -eq 1 ] && [ ! -t 0 ] && ! sudo -n true 2>/dev/null; then
-    die "Some installs need sudo, and sudo needs a password, but there is no terminal to ask for it. Run this script in a terminal."
-  fi
-
-  # MISSING has the order of REQS.
-  apt_updated=0
-  for m in "${MISSING[@]}"; do
-    name="${m%%|*}"
-    cmd="$(install_cmd "$name")"
-    case "$cmd" in
-      *"apt-get install"*)
-        if [ "$apt_updated" -eq 0 ]; then $SUDO apt-get update || die "apt-get update failed."; apt_updated=1; fi ;;
-    esac
-    info "install $name: $cmd"
-    bash -c "$cmd" || die "Could not install $name. Install it yourself, then run this script again."
-    export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
-    hash -r
-  done
-
-  # Check again. An install can complete and still not put the command in PATH.
-  still=""
-  for entry in "${REQS[@]}"; do
-    IFS='|' read -r name why check <<<"$entry"
-    eval "$check" || still="$still $name"
-  done
-  [ -z "$still" ] || die "These requirements are still missing after the install:$still. Install them yourself, then run this script again."
+  exit 1
 fi
+info "All requirements are installed."
 
 # ---------------------------------------------------------------------------
 # 2. Agent config links
