@@ -29,7 +29,7 @@ allowed-tools: Bash(playwright-cli:*) Bash(npx:*) Bash(npm:*)
 >
 > Always open a new browser in anonymous mode (no `--profile`, no `--persistent`). Load a profile only when the user explicitly asks for one. If the user asks for a profile but does not give a profile name or email, ask which one. Do not select a profile yourself. To load one: `playwright-cli -s=<name> open <url> --profile=$HOME/.playwright-profiles/<name>`.
 >
-> Use a profile only with Google Chrome. Do not mix browsers on one profile. Before you open a profile, compare the version in its `Last Version` file with the installed Chrome version. If the major version in the file is higher, stop and tell the user to update Chrome first. An older browser can lose the logins.
+> Use a profile only with Google Chrome. Do not mix browsers on one profile.
 >
 > If `playwright-cli` is missing, or a profile folder does not exist, do the steps in [Setup](#setup) first.
 
