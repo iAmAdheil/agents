@@ -6,13 +6,32 @@ allowed-tools: Bash(playwright-cli:*) Bash(npx:*) Bash(npm:*)
 
 # Browser Automation with playwright-cli
 
+> **Check first:** Each time this skill is invoked, check that Google Chrome is installed:
+>
+> ```bash
+> # macOS, Linux, then Windows (Git Bash). These are the paths that playwright-cli uses.
+> chrome=missing
+> for p in \
+>   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+>   "/opt/google/chrome/chrome" \
+>   "${LOCALAPPDATA:-}/Google/Chrome/Application/chrome.exe" \
+>   "${PROGRAMFILES:-}/Google/Chrome/Application/chrome.exe" \
+>   "/c/Program Files (x86)/Google/Chrome/Application/chrome.exe"
+> do [ -x "$p" ] && chrome="$p"; done
+> echo "Chrome: $chrome"
+> ```
+>
+> If Chrome is missing, stop. Tell the user that this skill needs Google Chrome, and that they must install it before you can use the skill. Do not install it yourself, and do not use a different browser.
+
 > **Profiles (local setup):** Profiles are in `~/.playwright-profiles/`. There are 2 profiles:
 > - `personal`: adheilgupta@gmail.com
 > - `college`: 23bds002@iiitdwd.ac.in
 >
 > Always open a new browser in anonymous mode (no `--profile`, no `--persistent`). Load a profile only when the user explicitly asks for one. If the user asks for a profile but does not give a profile name or email, ask which one. Do not select a profile yourself. To load one: `playwright-cli -s=<name> open <url> --profile=$HOME/.playwright-profiles/<name>`.
 >
-> If `playwright-cli` or its browser is missing, or a profile folder does not exist, do the steps in [Setup](#setup) first.
+> Use a profile only with Google Chrome. Do not mix browsers on one profile. Before you open a profile, compare the version in its `Last Version` file with the installed Chrome version. If the major version in the file is higher, stop and tell the user to update Chrome first. An older browser can lose the logins.
+>
+> If `playwright-cli` is missing, or a profile folder does not exist, do the steps in [Setup](#setup) first.
 
 ## Quick start
 
@@ -322,18 +341,17 @@ The machine setup script does not install Playwright. Do these steps the first t
 | Item | Location | In git |
 |---|---|---|
 | `playwright-cli` command | global npm package `@playwright/cli` | No |
-| Browser (Chrome for Testing) | `~/Library/Caches/ms-playwright/chromium-<rev>` (macOS), `~/.cache/ms-playwright/` (Linux) | No |
+| Google Chrome | `/Applications/Google Chrome.app` (macOS), `/opt/google/chrome/chrome` (Linux), `Google\Chrome\Application\chrome.exe` in Program Files or `%LOCALAPPDATA%` (Windows). The user installs it | No |
 | Profiles | `~/.playwright-profiles/<name>/` | Never. Each profile holds login cookies |
 
 1. **Check.**
 
    ```bash
    command -v playwright-cli && playwright-cli --version
-   playwright-cli install-browser chromium --dry-run   # shows the install location
    ls ~/.playwright-profiles 2>/dev/null
    ```
 
-   The browser is installed if the install location from the dry run exists.
+   Also do the Chrome check at the top of this skill.
 
 2. **Command.** If `playwright-cli` is missing, first try a project copy: `npx --no-install playwright-cli --version`. If that works, use `npx playwright-cli` in all commands. If not, install it globally. This needs Node.js and npm.
 
@@ -341,13 +359,7 @@ The machine setup script does not install Playwright. Do these steps the first t
    npm install -g @playwright/cli@latest
    ```
 
-3. **Browser.** Install the Chromium build that this `playwright-cli` version uses. On Linux, add `--with-deps` to also install the system libraries.
-
-   ```bash
-   playwright-cli install-browser chromium
-   ```
-
-   Then do a test: `playwright-cli -s=setup-check open about:blank`, then `playwright-cli -s=setup-check close`.
+3. **Test.** Run `playwright-cli -s=setup-check open about:blank`, then `playwright-cli -s=setup-check close`. Video recording also needs ffmpeg. Install it only when a task records a video: `playwright-cli install-browser ffmpeg`.
 
 4. **Profiles.** A profile is a browser folder that keeps the user's logins. Make one only when the user asks for it. The user must log in. You must not type, read or keep a password, a one-time code, or a cookie.
 
@@ -358,11 +370,9 @@ The machine setup script does not install Playwright. Do these steps the first t
 
    Tell the user to log in in the browser window. When the user says the login is complete, run `playwright-cli -s=<name> close`. Then add the profile name and its account to the profile list at the top of this skill.
 
-   Open a profile only with the browser from step 3. Do not use `--browser=chrome` or another browser with a profile. A different browser, or an older browser version, can lose the logins or refuse to open the profile.
-
 This skill has local changes. Once a day, `playwright-cli` can show a box that says the skill "does not match the tool version" and tells you to run `playwright-cli install --skills`. Ignore that box. Do not run `playwright-cli install --skills`, because it replaces this skill and removes the local changes. The box is only a message. It does not change files.
 
-**Updates:** `npm install -g @playwright/cli@latest`, then do step 3 again. A new `playwright-cli` version can use a new browser build. The old build stays in the cache folder until you delete it.
+**Updates:** `npm install -g @playwright/cli@latest`, then do step 3 again.
 
 ## Example: Form submission
 

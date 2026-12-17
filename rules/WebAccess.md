@@ -17,7 +17,7 @@ Use this rule when a task needs information from the web or needs a browser.
 
 ## Playwright
 
-Use the `playwright-cli` skill (`~/.agents/skills/playwright-cli/SKILL.md`) when a task needs a real browser. Playwright browsers (Chromium) are installed.
+Use the `playwright-cli` skill (`~/.agents/skills/playwright-cli/SKILL.md`) when a task needs a real browser. The skill needs Google Chrome on the machine. If Chrome is missing, tell the user to install it.
 
 ### Route to Playwright when
 
