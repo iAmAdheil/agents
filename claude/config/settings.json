@@ -27,6 +27,7 @@
       }
     }
   },
+  "outputStyle": "Concise",
   "spinnerTipsEnabled": false,
   "effortLevel": "high",
   "modelSettings": {
@@ -37,7 +38,7 @@
       "effortLevel": "high"
     },
     "claude-sonnet-5-5": {
-      "effortLevel": "xhigh"
+      "effortLevel": "high"
     },
     "claude-opus-5-5": {
       "effortLevel": "high"
@@ -56,6 +57,5 @@
   "verbose": false,
   "idleCompaction": true,
   "agentPushNotifEnabled": true,
-  "voiceEnabled": true,
-  "outputStyle": "Concise"
+  "voiceEnabled": true
 }
